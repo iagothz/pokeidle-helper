@@ -146,7 +146,7 @@ Tudo fica no seu navegador: as sessões e os logs no IndexedDB de `pokeidle.io` 
 
 ## Limitações conhecidas
 
-- O formato das mensagens foi conferido na versão 1.492.0 do jogo. Quando o jogo é atualizado, o painel avisa que a versão mudou e mostra a nova em **Opções → Versão do jogo**. Mudanças no protocolo podem fazer o helper ignorar dados; isso aparece em **Opções → Eventos ignorados** e nos logs.
+- O formato das mensagens foi conferido na versão 1.492.0 do jogo. Quando o jogo é atualizado, **Opções → Versão do jogo** mostra a versão nova e avisa que ela é diferente da conferida. Mudanças no protocolo podem fazer o helper ignorar dados; isso aparece em **Opções → Eventos ignorados** e nos logs.
 - O simulador usa as fórmulas do código compartilhado do jogo, mas os IVs e a qualidade dos selvagens são sorteados no servidor: o helper usa a média (IV 16,5 e qualidade ≈ 1,18) e corrige pela calibração com as suas sessões (mediana de real ÷ simulado). O dia sazonal entra no dano; Prey, bestiário e pódio de ginásio não. A calibração usa os golpes reais por abate e os tempos medidos de deslocamento e espera de onda. Com TM de área, supõe metade da onda atingida por golpe.
 - O XP Share é tratado como XP extra para quem está no posto ou segura o Exp. Share, sem descontar do ativo; o jogo calcula isso no servidor e o desconto não foi confirmado. Sessões gravadas antes da 0.17.0 não têm a bike registrada e contam como feitas com a bike atual.
 - As estimativas aplicam os bônus ativos **agora** (VIP, boosts, guild, evento de farm); as linhas `real` ficam com os bônus que você tinha quando caçou.

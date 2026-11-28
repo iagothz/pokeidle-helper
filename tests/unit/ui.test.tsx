@@ -275,6 +275,11 @@ describe('painel', () => {
     app.definirVersaoJogo('1.492.0');
     await esperar();
     expect(raiz.textContent).toMatch(/Versão do jogo\s*1\.492\.0/);
+    expect(raiz.textContent).not.toContain('o jogo foi atualizado');
+    app.definirVersaoJogo('9.9.9');
+    await esperar();
+    expect(raiz.textContent).toContain('o jogo foi atualizado; o helper foi conferido na 1.492.0');
+    expect(raiz.querySelector('.aviso')).toBeNull();
   });
 
   it('troca o alerta teórico pelo dano real recebido quando há amostra', async () => {

@@ -5,6 +5,10 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Não lançado]
 
+### Alterado
+
+- O aviso de versão do jogo diferente da conferida saiu do topo do painel e fica só em **Opções → Versão do jogo**. O registro no log continua.
+
 ## [0.18.0] - 2026-11-28
 
 ### Adicionado

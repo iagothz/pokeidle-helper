@@ -156,6 +156,7 @@ export interface ModeloSessao {
 export interface Diagnostico {
   versao: string;
   versaoJogo: string | null;
+  versaoValidada: string;
   welcome: boolean;
   especies: number;
   sessoesSalvas: number;
@@ -462,9 +463,6 @@ export class Aplicacao {
         versaoJogo: versao,
         validada: VERSAO_JOGO_VALIDADA,
       });
-      this.avisos.add(
-        `O jogo foi atualizado (${versao}); o helper foi conferido na ${VERSAO_JOGO_VALIDADA}. Se algum número parecer errado, exporte os logs em Opções.`,
-      );
     } else {
       this.log.info('Versão do jogo confere com a validada', { versaoJogo: versao });
     }
@@ -938,6 +936,7 @@ export class Aplicacao {
       diagnostico: {
         versao: this.d.versao,
         versaoJogo: this.versaoJogo,
+        versaoValidada: VERSAO_JOGO_VALIDADA,
         welcome: estado.recebeuWelcome,
         especies: this.d.especies.tamanho,
         sessoesSalvas: this.sessoes.size,

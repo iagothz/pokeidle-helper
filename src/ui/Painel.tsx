@@ -424,7 +424,16 @@ function AbaOpcoes({
         <dt>Versão</dt>
         <dd>{d.versao}</dd>
         <dt>Versão do jogo</dt>
-        <dd>{d.versaoJogo ?? 'desconhecida'}</dd>
+        <dd>
+          {d.versaoJogo ?? 'desconhecida'}
+          {d.versaoJogo !== null && d.versaoJogo !== d.versaoValidada ? (
+            <span class="alerta-texto">
+              {' '}
+              · o jogo foi atualizado; o helper foi conferido na {d.versaoValidada}. Se algum número
+              parecer errado, exporte os logs aqui.
+            </span>
+          ) : null}
+        </dd>
         <dt>Login capturado</dt>
         <dd>{d.welcome ? 'sim' : 'não'}</dd>
         <dt>Espécies no catálogo</dt>

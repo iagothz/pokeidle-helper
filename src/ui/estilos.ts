@@ -60,6 +60,7 @@ export const ESTILOS = `
 .dica { background: var(--info-fundo); border: 1px solid var(--info); border-radius: 8px; padding: 7px 9px; margin: 8px 0; }
 .icone-tipo { display: inline-block; width: 14px; height: 14px; vertical-align: -2px; margin: 0 1px; }
 .sub-valor { display: block; font-size: 10.5px; margin-top: 2px; }
+.alerta-texto { color: var(--alerta); }
 .selo { display: inline-block; border-radius: 4px; padding: 1px 6px; font-size: 10.5px; font-weight: 700; }
 .selo.real { background: var(--bom-fundo); color: var(--bom); }
 .selo.real-pouca-amostra { background: var(--alerta-fundo); color: var(--alerta); }

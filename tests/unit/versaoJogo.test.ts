@@ -76,16 +76,15 @@ describe('Aplicacao.definirVersaoJogo', () => {
     expect(m.avisos).toEqual([]);
   });
 
-  it('avisa e registra WARN quando o jogo está em outra versão', () => {
+  it('registra WARN quando o jogo está em outra versão, sem aviso no topo', () => {
     const { app, memoria } = criarApp();
     let notificacoes = 0;
     parar = app.inscrever(() => notificacoes++);
     app.definirVersaoJogo('9.9.9');
     const m = app.modelo();
     expect(m.diagnostico.versaoJogo).toBe('9.9.9');
-    expect(m.avisos).toHaveLength(1);
-    expect(m.avisos[0]).toContain('9.9.9');
-    expect(m.avisos[0]).toContain(VERSAO_JOGO_VALIDADA);
+    expect(m.diagnostico.versaoValidada).toBe(VERSAO_JOGO_VALIDADA);
+    expect(m.avisos).toEqual([]);
     expect(notificacoes).toBeGreaterThan(0);
     const aviso = memoria.entradas.find((e) => e.nivel === 'WARN');
     expect(aviso?.ctx).toMatchObject({ versaoJogo: '9.9.9', validada: VERSAO_JOGO_VALIDADA });
