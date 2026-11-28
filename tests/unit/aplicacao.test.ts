@@ -352,6 +352,47 @@ describe('Aplicacao: carimbo do dia sazonal nas sessões de hoje', () => {
   });
 });
 
+describe('Aplicacao: troca do dia sazonal', () => {
+  const env = (dados: unknown, recebidoEm: number) => ({
+    origem: 'pokeidle-helper' as const,
+    v: 1 as const,
+    tipo: 'mensagem' as const,
+    recebidoEm,
+    dados,
+  });
+  it('avisa que o tipo mudou desde ontem e que o ativo perdeu o bônus', async () => {
+    const DIA = 86_400_000;
+    const FIM = 10 * DIA;
+    const ontem = {
+      ...novaSessao('bellsprout', 'Bellsprout', FIM - DIA - 3_600_000),
+      aberta: false,
+      sazonal: { tipo: 'FIRE', escudo: false },
+    };
+    const app = criarApp([ontem]);
+    await app.carregarHistorico();
+    app.receber(
+      env(
+        { ...welcome, estado: { ...welcome.estado, diaSazonal: { tipo: 'STEEL', fim: FIM } } },
+        0,
+      ),
+    );
+    expect(app.modelo().sazonal).toEqual({
+      tipo: 'STEEL',
+      fim: FIM,
+      ativoDoTipo: false,
+      mudanca: { de: 'FIRE', para: 'STEEL', desde: FIM - DIA },
+      efeitoAtivo: 'perdeu',
+    });
+  });
+
+  it('sem dia sazonal conhecido não há resumo', async () => {
+    const app = criarApp();
+    await app.carregarHistorico();
+    app.receber(env(welcome, 0));
+    expect(app.modelo().sazonal).toBeNull();
+  });
+});
+
 describe('Aplicacao.carregarHistorico', () => {
   it('normaliza sessões salvas por versões anteriores', async () => {
     const antiga = {

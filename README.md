@@ -6,7 +6,7 @@ Extensão para Brave (e outros navegadores Chromium) que acompanha suas hunts no
 - **Autonomia:** quanto tempo dá para ficar na hunt com as poções e revives que você tem, no ritmo de consumo da sessão, e qual item acaba primeiro.
 - **Simulador de combate:** reproduz as fórmulas do jogo (stats, dano, efetividade ampliada na hunt, HP dos selvagens, recargas por poder e speed, Investida, Z-Move, TM de área) para estimar quantos golpes e segundos o **seu** pokémon leva por abate em cada hunt. Pokémon fraco para a hunt mata devagar e o XP/h cai, como no jogo. A simulação é calibrada pelo seu ritmo real.
 - **Time:** XP/h, abates/h, golpes por abate e quanto tempo cada pokémon do time aguenta na hunt atual, e as melhores hunts simuladas para qualquer pokémon seu.
-- **Ranking de hunts:** por lucro líquido/h ou XP/h, com filtro pelo nível do pokémon ativo. Usa seus dados reais quando você já caçou na hunt e a simulação do seu ativo (com VIP, boosts e bônus de guild ativos) quando ainda não caçou.
+- **Ranking de hunts:** por lucro líquido/h ou XP/h, com filtro pelo nível do pokémon ativo. Usa seus dados reais quando você já caçou na hunt (abates/h medidos, de preferência no mesmo dia sazonal, com o XP base da hunt e os bônus de agora) e a simulação do seu ativo (com VIP, boosts e bônus de guild ativos) quando ainda não caçou.
 - **Progresso:** tempo até qualquer nível-alvo (curva de XP do jogo), quanto falta para o ativo evoluir, pokémons travados pelo nível do treinador e quando liberam, custo do próximo refino.
 - **Economia:** chance de captura por bola de cada espécie da hunt, bolas e gold por captura e a melhor bola, arremessos esperados por shiny, pedras de evolução por hora e tempo até o próximo ovo shiny.
 - **Dicas de tipo:** vantagem ou desvantagem do pokémon ativo contra a hunt, alerta com a fração real de golpes super efetivos recebidos e qual pokémon do seu time rende mais ali.
@@ -73,7 +73,7 @@ Cores: uma escala contínua do **vermelho** (ruim) ao **branco** (intermediário
   - **Viagem:** com ela ligada, clique numa linha da aba **Hunts**. O helper reenvia a troca a cada 1 s (o jogo só deixa trocar depois de 3 s sem receber dano) e para ao chegar, depois de 60 s, se você trocar de hunt manualmente ou clicar em **Cancelar**.
   - **Captura:** quando aparece uma espécie sem captura na pokédex, com VIP liga o "lançar até capturar" do jogo (que desliga sozinho depois da captura); sem VIP, arremessa a bola escolhida no painel de caídos, só nessas espécies.
   - **Time:** ao chegar numa hunt, troca o ativo pelo "melhor" da aba Hunts.
-  - **Rotação:** quando o nível do treinador libera uma hunt nova, viaja para a melhor liberada por lucro/h, XP/h ou maior nível.
+  - **Rotação:** viaja para a melhor hunt liberada por lucro/h, XP/h ou maior nível quando o nível do treinador libera uma hunt nova e a cada N minutos (padrão 15). Hunts a até X% da melhor (padrão 5%) contam como empate e vence a de maior lucro/h (ou XP/h, se o critério for lucro).
   - **Reposição:** marque os itens da loja; quando o estoque cai abaixo do mínimo (padrão 200), compra até o alvo (padrão 1000), sem gastar a reserva de gold, no máximo uma compra por item a cada 30 s.
 - **Opções:** backup em arquivo (automático ao fechar cada sessão ou manual), importar backup, exportar seus dados e os logs em JSON, mudar o nível de log, limpar o histórico e conferir se o jogo manda os dados de combate do seu ativo.
 

@@ -5,6 +5,20 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Não lançado]
 
+## [0.16.0] - 2026-11-28
+
+### Adicionado
+
+- Aviso no topo do painel quando o dia sazonal muda em relação ao dia anterior, dizendo se o pokémon ativo perdeu ou ganhou o bônus do dia (dano ×2 e dano recebido ÷4). Fica até você clicar em "Entendi", e a bolinha do botão PH acende enquanto isso.
+- A aba Sessão mostra o tipo do dia sazonal e quanto falta para trocar.
+- Rotação de hunts configurável: além de trocar quando o nível libera uma hunt nova, reavalia a cada N minutos (padrão 15; 0 desliga) e vai para a melhor liberada. Hunts a até X% da melhor (padrão 5%) contam como empate e vence a de maior lucro/h (ou maior XP/h quando o critério é lucro). Não reavalia durante uma viagem, e o relógio recomeça quando a hunt muda.
+
+### Corrigido
+
+- As linhas "real" do ranking repetiam o XP/h medido com os bônus da época: uma hunt caçada com boost continuava aparecendo com o XP/h do boost depois que ele vencia. Agora o XP/h usa os abates/h medidos × XP base da hunt × bônus de agora.
+- A autonomia olhava cada poção e cada revive separadamente: com 0 Ultimate Potions e 10 mil Hyper Potions, dava 0 s. Agora soma o estoque de todas as poções e de todos os revives que o auto do jogo pode usar (a lista configurada no auto ou, sem lista, todos os itens da categoria) e mostra as linhas "Poções somadas" e "Revives somados". A soma conta unidades, sem pesar quanto cada poção cura.
+- As linhas "real" usam só as sessões do dia sazonal atual quando elas somam a amostra mínima; senão usam todas e indicam "medido em dia X".
+
 ## [0.15.0] - 2026-11-27
 
 ### Adicionado

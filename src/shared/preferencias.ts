@@ -50,6 +50,7 @@ export interface PreferenciasUi {
   backupAutomatico: boolean;
   tamanho: number;
   filtros: FiltrosUi;
+  sazonalVisto: number | null;
 }
 
 export const PREFERENCIAS_PADRAO: Readonly<PreferenciasUi> = Object.freeze({
@@ -59,6 +60,7 @@ export const PREFERENCIAS_PADRAO: Readonly<PreferenciasUi> = Object.freeze({
   backupAutomatico: true,
   tamanho: 0,
   filtros: FILTROS_PADRAO,
+  sazonalVisto: null,
 });
 
 const MAX_TEXTO_FILTRO = 100;
@@ -100,6 +102,7 @@ const esquema = z.object({
     .max(TAMANHOS_PAINEL.length - 1)
     .catch(0),
   filtros: z.unknown().optional(),
+  sazonalVisto: z.number().finite().nullable().catch(null),
 });
 
 function lerFiltros(bruto: unknown): FiltrosUi {
@@ -116,6 +119,7 @@ export function lerPreferencias(bruto: unknown): PreferenciasUi {
         backupAutomatico: res.data.backupAutomatico,
         tamanho: res.data.tamanho,
         filtros: lerFiltros(res.data.filtros),
+        sazonalVisto: res.data.sazonalVisto ?? null,
       }
     : { ...PREFERENCIAS_PADRAO, filtros: { ...FILTROS_PADRAO, metas: {} } };
 }

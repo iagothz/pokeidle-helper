@@ -1,6 +1,6 @@
-import type { Autonomia } from '../analysis/autonomia';
+import { ID_TOTAL, type Autonomia } from '../analysis/autonomia';
 import type { PrevisaoNivel } from '../analysis/metas';
-import type { ModeloSessao } from '../content/aplicacao';
+import type { ModeloSazonal, ModeloSessao } from '../content/aplicacao';
 import { comSinal, curto, duracao, fracao, numero } from './formatar';
 import {
   notaAutonomia,
@@ -39,10 +39,11 @@ function PainelAutonomia({ autonomia }: { autonomia: Autonomia }) {
       {limite ? (
         <p class={limite.msRestante !== null && limite.msRestante < 15 * 60_000 ? 'aviso' : ''}>
           Dá para ficar ~{duracao(limite.msRestante ?? 0)} no ritmo atual (acaba primeiro:{' '}
-          {limite.nome}).
+          {limite.nome.toLowerCase()}). Soma todas as poções e revives que o auto do jogo pode usar,
+          contando por unidade.
         </p>
       ) : (
-        <p class="muted">Medindo o consumo: precisa de 5 min ativos e 3 usos de cada item.</p>
+        <p class="muted">Medindo o consumo: precisa de 5 min ativos e 3 usos.</p>
       )}
       <table>
         <thead>
@@ -54,9 +55,12 @@ function PainelAutonomia({ autonomia }: { autonomia: Autonomia }) {
           </tr>
         </thead>
         <tbody>
-          {autonomia.linhas.map((l) => (
-            <tr key={`${l.categoria}-${l.id}`}>
-              <td>{l.nome}</td>
+          {[...autonomia.linhas, ...autonomia.totais].map((l) => (
+            <tr
+              key={`${l.categoria}-${l.id}`}
+              class={l.id === ID_TOTAL ? 'linha-total' : undefined}
+            >
+              <td>{l.id === ID_TOTAL ? <strong>{l.nome}</strong> : l.nome}</td>
               <td class="num">{numero(l.estoque)}</td>
               <td class="num">{l.suficiente ? numero(Math.round(l.porHora)) : '—'}</td>
               <td class="num">
@@ -289,9 +293,32 @@ function PainelTempo({ sessao }: { sessao: ModeloSessao }) {
   );
 }
 
-export function AbaSessao({ sessao }: { sessao: ModeloSessao | null }) {
+function LinhaSazonal({ sazonal }: { sazonal: ModeloSazonal | null }) {
+  if (!sazonal) return null;
+  const restante = sazonal.fim !== null ? sazonal.fim - Date.now() : null;
+  return (
+    <p class="muted">
+      Dia sazonal: <strong>{sazonal.tipo}</strong>
+      {sazonal.ativoDoTipo ? ' (seu ativo é do tipo: dano ×2 e recebe ÷4)' : ''}
+      {restante !== null && restante > 0 ? ` · troca em ${duracao(restante)}` : ''}
+    </p>
+  );
+}
+
+export function AbaSessao({
+  sessao,
+  sazonal = null,
+}: {
+  sessao: ModeloSessao | null;
+  sazonal?: ModeloSazonal | null;
+}) {
   if (!sessao)
-    return <p class="muted">Nenhuma hunt ativa. Entre numa hunt para começar a medir.</p>;
+    return (
+      <>
+        <LinhaSazonal sazonal={sazonal} />
+        <p class="muted">Nenhuma hunt ativa. Entre numa hunt para começar a medir.</p>
+      </>
+    );
   const nomeAtivo = sessao.ativo?.nome ?? sessao.ativo?.nick ?? 'seu pokémon ativo';
   return (
     <>
@@ -301,6 +328,7 @@ export function AbaSessao({ sessao }: { sessao: ModeloSessao | null }) {
           · {duracao(sessao.taxas.msAtivo)} ativo · {numero(sessao.abates)} abates
         </span>
       </p>
+      <LinhaSazonal sazonal={sazonal} />
       <Alertas sessao={sessao} nomeAtivo={nomeAtivo} />
       <Placar sessao={sessao} />
       <Grade sessao={sessao} />

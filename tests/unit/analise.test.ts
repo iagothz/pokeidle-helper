@@ -299,7 +299,59 @@ describe('ranking de hunts', () => {
     expect(ordenar(r.linhas, 'xp', 5).map((l) => l.slug)).not.toContain('geodude');
   });
 
-  it('aplica VIP e boosts ativos só nas linhas estimadas e teóricas', () => {
+  it('linha real usa os abates/h medidos com o XP base da hunt e os bônus de agora', () => {
+    const comBoostDaEpoca = {
+      ...sessaoReal('bellsprout', 3_600_000, 300),
+      xpPokemon: 300 * 8 * 2.25,
+    };
+    const r = montarRanking({
+      hunts,
+      sessoes: [comBoostDaEpoca],
+      catalogo: especies,
+      tabela,
+      ativo: charmander,
+      time: [charmander],
+      precos,
+      amostraMinimaMs: 900_000,
+    });
+    const b = r.linhas.find((l) => l.slug === 'bellsprout')!;
+    expect(b.abatesH).toBeCloseTo(300, 6);
+    expect(b.xpH).toBeCloseTo(300 * 8, 6);
+  });
+
+  it('linha real prefere as sessões do dia sazonal atual', () => {
+    const doDia = (tipo: string, msAtivo: number, abates: number): Sessao => ({
+      ...sessaoReal('bellsprout', msAtivo, abates),
+      id: `${tipo}-${msAtivo}`,
+      sazonal: { tipo, escudo: false },
+    });
+    const base = {
+      hunts,
+      catalogo: especies,
+      tabela,
+      ativo: charmander,
+      time: [charmander],
+      precos,
+      amostraMinimaMs: 900_000,
+    };
+    const sessoes = [doDia('FIRE', 3_600_000, 600), doDia('STEEL', 3_600_000, 360)];
+    const linha = (r: ReturnType<typeof montarRanking>) =>
+      r.linhas.find((l) => l.slug === 'bellsprout')!;
+    const steel = linha(montarRanking({ ...base, sessoes, tipoSazonal: 'STEEL' }));
+    expect(steel.abatesH).toBeCloseTo(360, 6);
+    expect(steel.msAtivo).toBe(3_600_000);
+    expect(steel.diaSazonalDiferente).toBeUndefined();
+
+    const semAmostra = linha(
+      montarRanking({ ...base, sessoes: [doDia('FIRE', 3_600_000, 600)], tipoSazonal: 'STEEL' }),
+    );
+    expect(semAmostra.abatesH).toBeCloseTo(600, 6);
+    expect(semAmostra.diaSazonalDiferente).toEqual(['FIRE']);
+
+    expect(linha(montarRanking({ ...base, sessoes })).abatesH).toBeCloseTo(480, 6);
+  });
+
+  it('aplica VIP e boosts ativos em todas as linhas, inclusive as reais', () => {
     const base = {
       hunts,
       catalogo: especies,
@@ -323,7 +375,7 @@ describe('ranking de hunts', () => {
     });
     const real = (r: typeof sem) => r.linhas.find((l) => l.slug === 'bellsprout')!;
     const est = (r: typeof sem) => r.linhas.find((l) => l.slug === 'geodude')!;
-    expect(real(com).xpH).toBe(real(sem).xpH);
+    expect(real(com).xpH).toBeCloseTo(real(sem).xpH * 1.5, 6);
     expect(est(com).xpH).toBeCloseTo(est(sem).xpH * 1.5, 6);
     expect(est(com).goldH).toBeCloseTo(ouroPorAbate(geodude.nivel, 100) * est(com).abatesH, 6);
     expect(com.multiplicadores.ativos).toHaveLength(1);

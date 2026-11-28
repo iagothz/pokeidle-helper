@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { RespostaBackup } from '../background/gravadorBackup';
-import type { Aplicacao, Modelo, ResultadoImportacao } from '../content/aplicacao';
+import type { Aplicacao, Modelo, ModeloSazonal, ResultadoImportacao } from '../content/aplicacao';
 import { ordenar, type Criterio, type LinhaRanking } from '../analysis/ranking';
 import type { BonusAtivo } from '../analysis/multiplicadores';
 import type { NivelLog } from '../shared/logger';
@@ -213,7 +213,7 @@ function AbaHunts({ modelo, automacao }: { modelo: Modelo; automacao: AcoesAutom
       {ranking.multiplicadores.ativos.length ? (
         <p class="dica">
           Estimativas com bônus ativos: {ranking.multiplicadores.ativos.map(textoBonus).join(' · ')}
-          . As linhas reais ficam como foram medidas.
+          . Nas linhas reais, o XP/h usa os abates/h medidos com esses bônus.
         </p>
       ) : null}
       {ocultarAltas && modelo.nivelAtivo === null ? (
@@ -274,6 +274,9 @@ function AbaHunts({ modelo, automacao }: { modelo: Modelo; automacao: AcoesAutom
                     {' '}
                     · melhor: {l.melhorPokemon.nome ?? l.melhorPokemon.nick}
                   </span>
+                ) : null}
+                {l.diaSazonalDiferente ? (
+                  <span class="muted"> · medido em dia {l.diaSazonalDiferente.join('/')}</span>
                 ) : null}
                 {l.simulacao ? (
                   <span class="muted">
@@ -510,6 +513,36 @@ function AbaHistorico({ app }: { app: Aplicacao }) {
   );
 }
 
+function AvisoSazonal({
+  sazonal,
+  nomeAtivo,
+  aoConfirmar,
+}: {
+  sazonal: ModeloSazonal;
+  nomeAtivo: string | null;
+  aoConfirmar: (desde: number) => void;
+}) {
+  const m = sazonal.mudanca;
+  if (!m) return null;
+  const quem = nomeAtivo ?? 'Seu ativo';
+  const efeito =
+    sazonal.efeitoAtivo === 'perdeu'
+      ? ` ${quem} (${m.de}) perdeu o bônus do dia: deixa de causar dano ×2 e de receber só ¼ do dano.`
+      : sazonal.efeitoAtivo === 'ganhou'
+        ? ` ${quem} é ${m.para} e ganhou o bônus do dia: causa dano ×2 e recebe só ¼ do dano.`
+        : '';
+  return (
+    <div class="aviso aviso-sazonal">
+      O dia sazonal mudou de {m.de} para {m.para}.{efeito} Sem o Shield do Novato, selvagens{' '}
+      {m.para} também ficam mais fortes. O ranking passa a usar as sessões medidas em dia {m.para}{' '}
+      quando houver.{' '}
+      <button class="acao" onClick={() => aoConfirmar(m.desde)}>
+        Entendi
+      </button>
+    </div>
+  );
+}
+
 export function Painel({ app, acoes }: { app: Aplicacao; acoes: AcoesPainel }) {
   const modelo = usarModelo(app);
   const [inicial] = useState(() => acoes.preferencias());
@@ -519,6 +552,7 @@ export function Painel({ app, acoes }: { app: Aplicacao; acoes: AcoesPainel }) {
   const [tamanho, definirTamanhoEstado] = useState(inicial.tamanho);
   const [backupAutomatico, definirBackupAutomaticoEstado] = useState(inicial.backupAutomatico);
   const [filtros, definirFiltrosEstado] = useState<FiltrosUi>(inicial.filtros);
+  const [sazonalVisto, definirSazonalVistoEstado] = useState(inicial.sazonalVisto);
   const preferencias = useRef<PreferenciasUi>(inicial);
   const secao = useRef<HTMLElement>(null);
   const salvar = (parcial: Partial<PreferenciasUi>) => {
@@ -545,7 +579,10 @@ export function Painel({ app, acoes }: { app: Aplicacao; acoes: AcoesPainel }) {
     definirMinimizadoEstado(m);
     salvar({ minimizado: m });
   };
+  const mudancaSazonal = modelo.sazonal?.mudanca ?? null;
+  const avisarSazonal = mudancaSazonal !== null && mudancaSazonal.desde !== sazonalVisto;
   const alerta =
+    avisarSazonal ||
     modelo.avisos.length > 0 ||
     modelo.sessao?.tipo?.classificacao === 'desvantagem' ||
     modelo.sessao?.dano.perigo === true;
@@ -637,6 +674,16 @@ export function Painel({ app, acoes }: { app: Aplicacao; acoes: AcoesPainel }) {
                 ))}
               </div>
               <div class="conteudo">
+                {avisarSazonal && modelo.sazonal ? (
+                  <AvisoSazonal
+                    sazonal={modelo.sazonal}
+                    nomeAtivo={modelo.sessao?.ativo?.nome ?? modelo.sessao?.ativo?.nick ?? null}
+                    aoConfirmar={(desde) => {
+                      definirSazonalVistoEstado(desde);
+                      salvar({ sazonalVisto: desde });
+                    }}
+                  />
+                ) : null}
                 {modelo.avisos.map((a) => (
                   <div class="aviso" key={a}>
                     {a}
@@ -648,7 +695,9 @@ export function Painel({ app, acoes }: { app: Aplicacao; acoes: AcoesPainel }) {
                     ser ativado, recarregue a página.
                   </div>
                 ) : null}
-                {aba === 'sessao' ? <AbaSessao sessao={modelo.sessao} /> : null}
+                {aba === 'sessao' ? (
+                  <AbaSessao sessao={modelo.sessao} sazonal={modelo.sazonal} />
+                ) : null}
                 {aba === 'hunts' ? <AbaHunts modelo={modelo} automacao={acoes.automacao} /> : null}
                 {aba === 'automacao' ? <AbaAutomacao acoes={acoes.automacao} /> : null}
                 {aba === 'time' ? <AbaTime app={app} modelo={modelo} /> : null}

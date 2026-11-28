@@ -198,6 +198,14 @@ describe('painel', () => {
     expect(automacao.preferencias().reposicao.regras).toEqual([
       { kind: 'ball', id: 1, minimo: 200, alvo: 1000 },
     ]);
+    expect(raiz.textContent).toContain('a cada 15 min');
+    const margem = [...raiz.querySelectorAll('label')]
+      .find((l) => l.textContent?.includes('Empate até'))!
+      .querySelector('input')!;
+    margem.value = '3';
+    margem.dispatchEvent(new Event('change', { bubbles: true }));
+    await esperar(10);
+    expect(automacao.preferencias().rotacao.margemPct).toBe(3);
     clicar(raiz, 'Hunts');
     await esperar(1100);
     expect(raiz.textContent).toContain('automação ligada');
@@ -317,7 +325,8 @@ describe('painel', () => {
     app.receber(env({ t: 'estado', estado: { items: { '11': 7, '12': 2 } } }, 361_000));
     await esperar();
     expect(ui.raiz.textContent).toMatch(/Dá para ficar\s*~?6min/);
-    expect(ui.raiz.textContent).toContain('acaba primeiro: Potion');
+    expect(ui.raiz.textContent).toContain('acaba primeiro: poções somadas');
+    expect(ui.raiz.textContent).toContain('Poções somadas');
   });
 
   it('mostra a previsão do próximo nível, desmaios, XP perdido e taxa de captura', async () => {
@@ -615,6 +624,44 @@ describe('painel', () => {
     select.dispatchEvent(new Event('change'));
     await esperar(10);
     expect(ui.raiz.querySelectorAll('tbody tr')).toHaveLength(1);
+  });
+
+  it('avisa a troca do dia sazonal até o jogador confirmar', async () => {
+    const DIA = 86_400_000;
+    const FIM = 10 * DIA;
+    const app = criarApp();
+    await app.importarSessoes({
+      sessoes: [
+        {
+          ...novaSessao('bellsprout', 'Bellsprout', FIM - DIA - 3_600_000),
+          id: 'ontem',
+          aberta: false,
+          sazonal: { tipo: 'FIRE', escudo: false },
+        },
+      ],
+    });
+    const acoes = acoesFalsas();
+    const ui = montarInterface(document, app, acoes);
+    desmontar = ui.desmontar;
+    clicar(ui.raiz, 'PH');
+    await esperar(10);
+    app.receber(
+      env(
+        { ...welcome, estado: { ...welcome.estado, diaSazonal: { tipo: 'STEEL', fim: FIM } } },
+        0,
+      ),
+    );
+    await esperar();
+    const texto = ui.raiz.textContent ?? '';
+    expect(texto).toContain('O dia sazonal mudou de FIRE para STEEL');
+    expect(texto).toContain('perdeu o bônus do dia');
+    expect(texto).toContain('Dia sazonal: STEEL');
+    clicar(ui.raiz, 'Entendi');
+    await esperar(10);
+    expect(ui.raiz.textContent).not.toContain('O dia sazonal mudou');
+    expect(acoes.salvarPreferencias).toHaveBeenLastCalledWith(
+      expect.objectContaining({ sazonalVisto: FIM - DIA }),
+    );
   });
 
   it('salva os filtros da aba Hunts e abre com eles', async () => {

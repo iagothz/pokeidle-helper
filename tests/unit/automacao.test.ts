@@ -70,6 +70,18 @@ describe('preferências de automação', () => {
     expect(p.reposicao.reservaGold).toBe(0);
     expect(p.reposicao.regras).toEqual([{ kind: 'ball', id: 3, minimo: 200, alvo: 1000 }]);
     expect(p.rotacao.criterio).toBe('lucro');
+    expect(p.rotacao).toMatchObject({ reavaliarMin: 15, margemPct: 5 });
+  });
+
+  it('valida intervalo e margem da rotação', () => {
+    const p = lerPreferenciasAutomacao({
+      rotacao: { ligada: true, criterio: 'xp', reavaliarMin: 30, margemPct: 2.5 },
+    });
+    expect(p.rotacao).toEqual({ ligada: true, criterio: 'xp', reavaliarMin: 30, margemPct: 2.5 });
+    const q = lerPreferenciasAutomacao({
+      rotacao: { ligada: true, reavaliarMin: -1, margemPct: 90 },
+    });
+    expect(q.rotacao).toMatchObject({ reavaliarMin: 15, margemPct: 5 });
   });
 });
 
@@ -318,6 +330,104 @@ describe('rotação de hunts', () => {
     c.estado.jogador = jogador({ level: 151, huntSlug: 'h150' });
     expect(r.tique()).toBeNull();
     expect(destinos).toEqual(['h150']);
+  });
+
+  it('com diferença de até 5% entre as melhores, desempata pelo gold/h', () => {
+    const perto: CandidataRotacao[] = [
+      { slug: 'a', nivel: 1, lucroH: 50, xpH: 100, goldH: 60 },
+      { slug: 'b', nivel: 1, lucroH: 80, xpH: 95, goldH: 90 },
+      { slug: 'c', nivel: 1, lucroH: 999, xpH: 94, goldH: 999 },
+      { slug: 'd', nivel: 1, lucroH: null, xpH: 96, goldH: 70 },
+    ];
+    expect(escolherHunt(perto, 10, 'xp', 0.05)?.slug).toBe('b');
+    expect(escolherHunt(perto, 10, 'xp')?.slug).toBe('a');
+    expect(
+      escolherHunt(
+        [
+          { slug: 'a', nivel: 1, lucroH: 100, xpH: 1, goldH: 0 },
+          { slug: 'b', nivel: 1, lucroH: 96, xpH: 5, goldH: 0 },
+        ],
+        10,
+        'lucro',
+        0.05,
+      )?.slug,
+    ).toBe('b');
+  });
+
+  describe('reavaliação periódica', () => {
+    const MIN = 60_000;
+    const candidatas: CandidataRotacao[] = [
+      { slug: 'atual', nivel: 100, lucroH: 100, xpH: 32, goldH: 100 },
+      { slug: 'melhor', nivel: 90, lucroH: 100, xpH: 37, goldH: 100 },
+    ];
+
+    function rotacao(ocupada = false, intervalo = 15 * MIN) {
+      const c = contexto(jogador({ level: 100, huntSlug: 'atual' }));
+      const destinos: string[] = [];
+      const r = new Rotacao(c.ctx, {
+        criterio: () => 'xp',
+        candidatas: () => candidatas,
+        viajar: (s) => destinos.push(s),
+        ocupada: () => ocupada,
+        intervaloMs: () => intervalo,
+        margem: () => 0.05,
+      });
+      return { c, r, destinos };
+    }
+
+    it('a cada 15 min vai para a melhor hunt liberada', () => {
+      const { c, r, destinos } = rotacao();
+      expect(r.tique()).toBeNull();
+      c.estado.agora = 15 * MIN - 1;
+      expect(r.tique()).toBeNull();
+      c.estado.agora = 15 * MIN;
+      expect(r.tique()).toBe('melhor');
+      expect(destinos).toEqual(['melhor']);
+    });
+
+    it('conta os 15 min de novo quando a hunt muda', () => {
+      const { c, r, destinos } = rotacao();
+      r.tique();
+      c.estado.agora = 10 * MIN;
+      c.estado.jogador = jogador({ level: 100, huntSlug: 'outra' });
+      expect(r.tique()).toBeNull();
+      c.estado.agora = 20 * MIN;
+      expect(r.tique()).toBeNull();
+      c.estado.agora = 25 * MIN;
+      expect(r.tique()).toBe('melhor');
+      expect(destinos).toEqual(['melhor']);
+    });
+
+    it('com intervalo 0 só troca quando libera hunt nova', () => {
+      const { c, r, destinos } = rotacao(false, 0);
+      r.tique();
+      c.estado.agora = 120 * MIN;
+      expect(r.tique()).toBeNull();
+      expect(destinos).toEqual([]);
+    });
+
+    it('não reavalia durante uma viagem', () => {
+      const { c, r, destinos } = rotacao(true);
+      r.tique();
+      c.estado.agora = 30 * MIN;
+      expect(r.tique()).toBeNull();
+      expect(destinos).toEqual([]);
+    });
+
+    it('fica onde está quando a atual já é a escolhida', () => {
+      const c = contexto(jogador({ level: 100, huntSlug: 'melhor' }));
+      const destinos: string[] = [];
+      const r = new Rotacao(c.ctx, {
+        criterio: () => 'xp',
+        candidatas: () => candidatas,
+        viajar: (s) => destinos.push(s),
+        intervaloMs: () => 15 * MIN,
+      });
+      r.tique();
+      c.estado.agora = 15 * MIN;
+      expect(r.tique()).toBeNull();
+      expect(destinos).toEqual([]);
+    });
   });
 });
 

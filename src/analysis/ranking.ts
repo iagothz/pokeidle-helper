@@ -33,6 +33,7 @@ export interface LinhaRanking {
   tipo: AvaliacaoTipo;
   melhorPokemon?: PokemonJogador;
   simulacao?: ResumoSimulacao;
+  diaSazonalDiferente?: string[];
 }
 
 export interface EntradaRanking {
@@ -47,6 +48,7 @@ export interface EntradaRanking {
   multiplicadores?: Multiplicadores;
   simular?: (hunt: Hunt) => ResultadoSimulacao | null;
   calibracao?: Calibracao | null;
+  tipoSazonal?: string | null;
 }
 
 export interface ResultadoRanking {
@@ -57,6 +59,33 @@ export interface ResultadoRanking {
   calibracao: Calibracao | null;
 }
 
+interface Medicao {
+  sessoes: readonly Sessao[];
+  diaSazonalDiferente?: string[];
+}
+
+function tipoDoDia(s: Sessao): string | null | undefined {
+  return s.sazonal ? s.sazonal.tipo : undefined;
+}
+
+function sessoesDoDia(
+  sessoes: readonly Sessao[],
+  tipoSazonal: string | null | undefined,
+  amostraMinimaMs: number,
+): Medicao {
+  if (tipoSazonal === undefined) return { sessoes };
+  const doDia = sessoes.filter((s) => tipoDoDia(s) === tipoSazonal);
+  const msDoDia = doDia.reduce((t, s) => t + s.msAtivo, 0);
+  if (doDia.length && (msDoDia >= amostraMinimaMs || doDia.length === sessoes.length))
+    return { sessoes: doDia };
+  const outros = [
+    ...new Set(
+      sessoes.map(tipoDoDia).filter((t): t is string => typeof t === 'string' && t !== tipoSazonal),
+    ),
+  ];
+  return outros.length ? { sessoes, diaSazonalDiferente: outros.sort() } : { sessoes };
+}
+
 export function montarRanking(e: EntradaRanking): ResultadoRanking {
   const porHunt = new Map<string, Sessao[]>();
   for (const s of e.sessoes) {
@@ -65,15 +94,23 @@ export function montarRanking(e: EntradaRanking): ResultadoRanking {
     porHunt.set(s.huntSlug, lista);
   }
 
-  const reais = new Map<string, ReturnType<typeof taxasDe> & { sessoes: number }>();
+  const reais = new Map<
+    string,
+    ReturnType<typeof taxasDe> & { sessoes: number; diaSazonalDiferente?: string[] }
+  >();
   const eficiencias: number[] = [];
   const custosPorAbate: number[] = [];
   for (const hunt of e.hunts) {
-    const sessoes = porHunt.get(hunt.slug);
-    if (!sessoes?.length) continue;
-    const total = agregar(sessoes);
+    const todas = porHunt.get(hunt.slug);
+    if (!todas?.length) continue;
+    const medicao = sessoesDoDia(todas, e.tipoSazonal, e.amostraMinimaMs);
+    const total = agregar(medicao.sessoes);
     const taxas = taxasDe(total, e.precos);
-    reais.set(hunt.slug, { ...taxas, sessoes: total.sessoes });
+    reais.set(hunt.slug, {
+      ...taxas,
+      sessoes: total.sessoes,
+      ...(medicao.diaSazonalDiferente ? { diaSazonalDiferente: medicao.diaSazonalDiferente } : {}),
+    });
     if (total.msAtivo >= e.amostraMinimaMs) {
       eficiencias.push(taxas.abatesH / abatesPorHoraTeorico(hunt));
       if (total.abates > 0) custosPorAbate.push(taxas.custoPorAbate);
@@ -96,20 +133,21 @@ export function montarRanking(e: EntradaRanking): ResultadoRanking {
       ...(sugestao ? { melhorPokemon: sugestao.pokemon } : {}),
     };
     const real = reais.get(hunt.slug);
+    const media = mediaPorAbate(hunt, mult.bonusLootPct);
     if (real) {
       return {
         ...base,
         fonte: real.msAtivo >= e.amostraMinimaMs ? 'real' : 'real-pouca-amostra',
         sessoes: real.sessoes,
         msAtivo: real.msAtivo,
-        xpH: real.xpPokemonH,
+        xpH: real.abatesH > 0 ? real.abatesH * media.xp * mult.xpPokemon : real.xpPokemonH,
         goldH: real.goldH,
         custoH: real.custoH,
         lucroH: real.lucroLiquidoH,
         abatesH: real.abatesH,
+        ...(real.diaSazonalDiferente ? { diaSazonalDiferente: real.diaSazonalDiferente } : {}),
       };
     }
-    const media = mediaPorAbate(hunt, mult.bonusLootPct);
     const sim = e.simular?.(hunt) ?? null;
     const ajuste = e.calibracao?.fator ?? 1;
     const abatesH = sim ? sim.abatesH * ajuste : abatesPorHoraTeorico(hunt) * (fator ?? 1);

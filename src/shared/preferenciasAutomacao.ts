@@ -4,6 +4,8 @@ export const CHAVE_PREFERENCIAS_AUTOMACAO = 'pokeidleHelper.automacao';
 export const MINIMO_PADRAO = 200;
 export const ALVO_PADRAO = 1000;
 export const MAXIMO_REGRAS = 40;
+export const REAVALIAR_MIN_PADRAO = 15;
+export const MARGEM_PCT_PADRAO = 5;
 
 export type KindCompra = 'ball' | 'item';
 export type CriterioRotacao = 'lucro' | 'xp' | 'nivel';
@@ -21,7 +23,12 @@ export interface PreferenciasAutomacao {
   autoBallDex: boolean;
   melhorAtivo: boolean;
   reposicao: { ligada: boolean; reservaGold: number; regras: RegraReposicao[] };
-  rotacao: { ligada: boolean; criterio: CriterioRotacao };
+  rotacao: {
+    ligada: boolean;
+    criterio: CriterioRotacao;
+    reavaliarMin: number;
+    margemPct: number;
+  };
 }
 
 export const PREFERENCIAS_AUTOMACAO_PADRAO: Readonly<PreferenciasAutomacao> =
@@ -31,7 +38,12 @@ export const PREFERENCIAS_AUTOMACAO_PADRAO: Readonly<PreferenciasAutomacao> =
     autoBallDex: false,
     melhorAtivo: false,
     reposicao: { ligada: false, reservaGold: 0, regras: [] },
-    rotacao: { ligada: false, criterio: 'lucro' },
+    rotacao: {
+      ligada: false,
+      criterio: 'lucro',
+      reavaliarMin: REAVALIAR_MIN_PADRAO,
+      margemPct: MARGEM_PCT_PADRAO,
+    },
   });
 
 const quantidade = z.number().int().min(0).max(1_000_000);
@@ -71,8 +83,10 @@ const esquema = z.object({
     .object({
       ligada: z.boolean().catch(false),
       criterio: z.enum(['lucro', 'xp', 'nivel']).catch('lucro'),
+      reavaliarMin: z.number().int().min(0).max(1440).catch(REAVALIAR_MIN_PADRAO),
+      margemPct: z.number().min(0).max(50).catch(MARGEM_PCT_PADRAO),
     })
-    .catch({ ligada: false, criterio: 'lucro' }),
+    .catch({ ...PREFERENCIAS_AUTOMACAO_PADRAO.rotacao }),
 });
 
 export function lerPreferenciasAutomacao(bruto: unknown): PreferenciasAutomacao {

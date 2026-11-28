@@ -84,6 +84,11 @@ function inteiro(valor: string, padrao: number): number {
   return Number.isFinite(n) && n >= 0 ? n : padrao;
 }
 
+function decimal(valor: string, padrao: number): number {
+  const n = Number(valor);
+  return Number.isFinite(n) && n >= 0 ? n : padrao;
+}
+
 function SecaoReposicao({
   prefs,
   itens,
@@ -253,7 +258,7 @@ export function AbaAutomacao({ acoes }: { acoes: AcoesAutomacao }) {
       <h2 class="secao">Rotação de hunts</h2>
       <div class="controles">
         <Chave
-          rotulo="Ir para outra hunt quando o nível liberar uma nova"
+          rotulo="Ir para a melhor hunt liberada"
           marcado={prefs.rotacao.ligada}
           desabilitado={desligada}
           aoMudar={(ligada) => salvar({ rotacao: { ...prefs.rotacao, ligada } })}
@@ -278,7 +283,55 @@ export function AbaAutomacao({ acoes }: { acoes: AcoesAutomacao }) {
             ))}
           </select>
         </label>
+        <label>
+          Reavaliar a cada (min)
+          <input
+            class="campo-nivel"
+            type="number"
+            min={0}
+            max={1440}
+            value={prefs.rotacao.reavaliarMin}
+            onChange={(e) =>
+              salvar({
+                rotacao: {
+                  ...prefs.rotacao,
+                  reavaliarMin: Math.min(
+                    1440,
+                    inteiro((e.target as HTMLInputElement).value, prefs.rotacao.reavaliarMin),
+                  ),
+                },
+              })
+            }
+          />
+        </label>
+        <label>
+          Empate até (%)
+          <input
+            class="campo-nivel"
+            type="number"
+            min={0}
+            max={50}
+            step={0.5}
+            value={prefs.rotacao.margemPct}
+            onChange={(e) =>
+              salvar({
+                rotacao: {
+                  ...prefs.rotacao,
+                  margemPct: Math.min(
+                    50,
+                    decimal((e.target as HTMLInputElement).value, prefs.rotacao.margemPct),
+                  ),
+                },
+              })
+            }
+          />
+        </label>
       </div>
+      <p class="muted">
+        Troca quando o nível libera uma hunt nova e a cada {prefs.rotacao.reavaliarMin || '—'} min
+        (0 desliga a reavaliação). Hunts a até {prefs.rotacao.margemPct}% da melhor contam como
+        empate e vence a de {prefs.rotacao.criterio === 'lucro' ? 'maior XP/h' : 'maior lucro/h'}.
+      </p>
 
       <h2 class="secao">Reposição</h2>
       <SecaoReposicao

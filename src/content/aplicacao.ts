@@ -11,7 +11,7 @@ import {
   tiposDoPokemon,
   type AvaliacaoTipo,
 } from '../analysis/dicasTipo';
-import { calcularAutonomia, type Autonomia } from '../analysis/autonomia';
+import { calcularAutonomia, reservasDoAuto, type Autonomia } from '../analysis/autonomia';
 import { avaliarDanoRecebido, type AvaliacaoDano } from '../analysis/danoRecebido';
 import {
   ajustarCurvaNivel,
@@ -21,6 +21,12 @@ import {
   type Projecao,
   type BonusNoTempo,
 } from '../analysis/curvaNivel';
+import {
+  efeitoNoAtivo,
+  mudancaSazonal,
+  type EfeitoSazonal,
+  type MudancaSazonal,
+} from '../analysis/diaSazonal';
 import { montarHistorico, type Historico } from '../analysis/historico';
 import { previsaoDeNivel, type PrevisaoNivel } from '../analysis/metas';
 import {
@@ -192,6 +198,14 @@ export interface ResultadoImportacao {
   invalidas: number;
 }
 
+export interface ModeloSazonal {
+  tipo: string;
+  fim: number | null;
+  ativoDoTipo: boolean;
+  mudanca: MudancaSazonal | null;
+  efeitoAtivo: EfeitoSazonal | null;
+}
+
 export interface Modelo {
   status: 'aguardando-login' | 'pronto';
   time: AnaliseTime | null;
@@ -201,6 +215,7 @@ export interface Modelo {
   ranking: ResultadoRanking | null;
   nivelAtivo: number | null;
   avisos: string[];
+  sazonal: ModeloSazonal | null;
   diagnostico: Diagnostico;
 }
 
@@ -702,6 +717,9 @@ export class Aplicacao {
       multiplicadores,
       ...(simular ? { simular } : {}),
       calibracao,
+      ...(estado.parametrosCombate.tipoSazonal
+        ? { tipoSazonal: estado.parametrosCombate.tipoSazonal }
+        : {}),
     });
     const slug = this.rastreador.sessaoAtual?.huntSlug ?? jogador?.huntSlug ?? null;
     const hunt = estado.huntPorSlug(slug);
@@ -720,6 +738,21 @@ export class Aplicacao {
             calibracao,
           }
         : null;
+  }
+
+  private montarSazonal(ativo: PokemonJogador | null): ModeloSazonal | null {
+    const tipo = this.d.estado.parametrosCombate.tipoSazonal;
+    if (!tipo) return null;
+    const fim = this.d.estado.fimDiaSazonal;
+    const tipos = tiposDoPokemon(ativo ?? undefined, this.d.especies)?.defesa ?? [];
+    const mudanca = mudancaSazonal([...this.sessoes.values()], tipo, fim);
+    return {
+      tipo,
+      fim,
+      ativoDoTipo: tipos.includes(tipo),
+      mudanca,
+      efeitoAtivo: mudanca ? efeitoNoAtivo(tipos, mudanca) : null,
+    };
   }
 
   modelo(): Modelo {
@@ -793,6 +826,13 @@ export class Aplicacao {
           msAtivo: atual.msAtivo,
           consumo: atual,
           estoque: { itens: jogador?.itens ?? {}, bolas: jogador?.bolas ?? {} },
+          reservas: reservasDoAuto(
+            jogador?.itens ?? {},
+            jogador?.automacao,
+            (id) =>
+              estado.itensJogo.get(Number(id))?.category ??
+              this.d.itens.obter(Number(id))?.category,
+          ),
           nome: (categoria, id) =>
             categoria === 'bola'
               ? (estado.bolas.get(Number(id))?.name ?? `Bola ${id}`)
@@ -827,6 +867,7 @@ export class Aplicacao {
       ranking: estado.recebeuWelcome ? this.cacheRanking : null,
       nivelAtivo: ativo?.level ?? null,
       avisos: [...this.avisos],
+      sazonal: this.montarSazonal(ativo),
       diagnostico: {
         versao: this.d.versao,
         versaoJogo: this.versaoJogo,

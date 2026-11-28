@@ -13,6 +13,9 @@ export interface OpcoesRotacao {
   criterio: () => CriterioRotacao;
   candidatas: () => readonly CandidataRotacao[];
   viajar: (slug: string) => void;
+  ocupada?: () => boolean;
+  intervaloMs?: () => number;
+  margem?: () => number;
 }
 
 function valor(c: CandidataRotacao, criterio: CriterioRotacao): number {
@@ -21,27 +24,39 @@ function valor(c: CandidataRotacao, criterio: CriterioRotacao): number {
   return c.lucroH ?? c.goldH;
 }
 
+const DESEMPATE: Record<CriterioRotacao, CriterioRotacao> = {
+  xp: 'lucro',
+  lucro: 'xp',
+  nivel: 'lucro',
+};
+
+function maiorPor(
+  lista: readonly CandidataRotacao[],
+  criterio: CriterioRotacao,
+): CandidataRotacao | null {
+  let melhor: CandidataRotacao | null = null;
+  for (const c of lista) if (!melhor || valor(c, criterio) > valor(melhor, criterio)) melhor = c;
+  return melhor;
+}
+
 export function escolherHunt(
   candidatas: readonly CandidataRotacao[],
   nivelTreinador: number,
   criterio: CriterioRotacao,
+  margem = 0,
 ): CandidataRotacao | null {
-  let melhor: CandidataRotacao | null = null;
-  for (const c of candidatas) {
-    if (c.nivel > nivelTreinador) continue;
-    if (!melhor) {
-      melhor = c;
-      continue;
-    }
-    const diferenca = valor(c, criterio) - valor(melhor, criterio);
-    const desempate = criterio === 'nivel' ? valor(c, 'lucro') - valor(melhor, 'lucro') : 0;
-    if (diferenca > 0 || (diferenca === 0 && desempate > 0)) melhor = c;
-  }
-  return melhor;
+  const liberadas = candidatas.filter((c) => c.nivel <= nivelTreinador);
+  const topo = maiorPor(liberadas, criterio);
+  if (!topo) return null;
+  const corte = criterio === 'nivel' ? valor(topo, criterio) : valor(topo, criterio) * (1 - margem);
+  const empatadas = liberadas.filter((c) => valor(c, criterio) >= corte);
+  return maiorPor(empatadas, DESEMPATE[criterio]);
 }
 
 export class Rotacao {
   private nivelVisto: number | null = null;
+  private huntVista: string | null = null;
+  private desde = 0;
 
   constructor(
     private readonly ctx: ContextoAutomacao,
@@ -50,22 +65,35 @@ export class Rotacao {
 
   reiniciar(): void {
     this.nivelVisto = null;
+    this.huntVista = null;
   }
 
   tique(): string | null {
     const j = this.ctx.jogador();
     const nivel = j?.level;
     if (!j || nivel === undefined) return null;
+    const agora = this.ctx.agora();
+    if (this.huntVista !== j.huntSlug) {
+      this.huntVista = j.huntSlug;
+      this.desde = agora;
+    }
     const anterior = this.nivelVisto;
     this.nivelVisto = nivel;
-    if (anterior === null || nivel <= anterior) return null;
+    if (this.o.ocupada?.()) return null;
     const candidatas = this.o.candidatas();
-    const liberouNova = candidatas.some((c) => c.nivel > anterior && c.nivel <= nivel);
-    if (!liberouNova) return null;
-    const destino = escolherHunt(candidatas, nivel, this.o.criterio());
+    const liberouNova =
+      anterior !== null &&
+      nivel > anterior &&
+      candidatas.some((c) => c.nivel > anterior && c.nivel <= nivel);
+    const intervalo = this.o.intervaloMs?.() ?? 0;
+    const venceu = intervalo > 0 && agora - this.desde >= intervalo;
+    if (!liberouNova && !venceu) return null;
+    this.desde = agora;
+    const destino = escolherHunt(candidatas, nivel, this.o.criterio(), this.o.margem?.() ?? 0);
     if (!destino || destino.slug === j.huntSlug) return null;
-    this.ctx.log.info('Rotação: hunt nova liberada', {
+    this.ctx.log.info(liberouNova ? 'Rotação: hunt nova liberada' : 'Rotação: reavaliação', {
       nivel,
+      origem: j.huntSlug,
       destino: destino.slug,
       criterio: this.o.criterio(),
     });

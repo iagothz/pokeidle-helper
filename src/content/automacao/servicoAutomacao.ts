@@ -65,6 +65,9 @@ export class ServicoAutomacao {
       criterio: () => p().rotacao.criterio,
       candidatas: d.candidatasRotacao,
       viajar: (slug) => this.viagem.iniciar(slug),
+      ocupada: () => this.viagem.status !== null,
+      intervaloMs: () => p().rotacao.reavaliarMin * 60_000,
+      margem: () => p().rotacao.margemPct / 100,
     });
   }
 

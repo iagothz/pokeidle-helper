@@ -18,7 +18,13 @@ describe('lerPreferencias', () => {
       backupAutomatico: true,
       tamanho: 0,
       filtros: FILTROS_PADRAO,
+      sazonalVisto: null,
     });
+  });
+
+  it('guarda o último aviso de troca do dia sazonal já visto', () => {
+    expect(lerPreferencias({ sazonalVisto: 123 }).sazonalVisto).toBe(123);
+    expect(lerPreferencias({ sazonalVisto: 'x' }).sazonalVisto).toBeNull();
   });
 
   it('guarda os filtros das abas', () => {
