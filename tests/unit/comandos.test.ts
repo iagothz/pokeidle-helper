@@ -68,6 +68,9 @@ describe('esquema de comandos', () => {
       true,
     );
     expect(esquemaComando.safeParse({ t: 'team.active', pokemonId: '42' }).success).toBe(true);
+    expect(esquemaComando.safeParse({ t: 'outland.tier', tier: 140 }).success).toBe(true);
+    expect(esquemaComando.safeParse({ t: 'outland.tier', tier: 7 }).success).toBe(false);
+    expect(esquemaComando.safeParse({ t: 'outland.tier', tier: 101.5 }).success).toBe(false);
     expect(
       esquemaComando.safeParse({ t: 'auto.set', autoBallAteCapturar: true, ballIds: [1, 2] })
         .success,

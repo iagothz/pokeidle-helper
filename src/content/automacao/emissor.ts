@@ -37,6 +37,8 @@ function resumir(c: Comando): string {
       return String(c.pokemonId);
     case 'auto.set':
       return c.autoBallAteCapturar ? 'bola até capturar' : 'automações';
+    case 'outland.tier':
+      return `Outland ${c.tier - 100}`;
   }
 }
 

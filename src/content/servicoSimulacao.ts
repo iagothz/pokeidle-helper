@@ -1,4 +1,5 @@
 import { atacanteDe } from '../analysis/atacante';
+import { fatorBike } from '../analysis/bicicleta';
 import { calibrar, calibrarComponentes, type Calibracao } from '../analysis/calibracao';
 import { ouroPorAbate, xpDoNivel } from '../analysis/formulasJogo';
 import type { Multiplicadores } from '../analysis/multiplicadores';
@@ -49,7 +50,16 @@ export class ServicoSimulacao {
       simularHunt(atacante, hunt, this.especies, this.estado.tabelaTipos, parametros);
   }
 
+  fatorBikeAtual(): number {
+    return fatorBike(this.estado.jogador()?.bicicleta ?? null);
+  }
+
+  private fatorDaSessao(sessao: Sessao): number {
+    return sessao.bicicleta === undefined ? this.fatorBikeAtual() : fatorBike(sessao.bicicleta);
+  }
+
   calibracao(sessoes: readonly Sessao[]): Calibracao | null {
+    const atual = this.fatorBikeAtual();
     const casos = this.casosDeCalibracao(sessoes);
     const amostrasComponentes = casos.flatMap(({ sessao, pokemon, hunt, dia }) => {
       const sim = this.simuladorPara(pokemon, dia)?.(hunt);
@@ -60,7 +70,8 @@ export class ServicoSimulacao {
           msAtivo: sessao.msAtivo,
           golpesReais: sessao.golpesDados ?? 0,
           golpesSimulados: sim.acoesPorAbateMedio * sessao.abates,
-          deslocamentoMs: sessao.fases?.deslocamentoMs ?? 0,
+          deslocamentoMs:
+            ((sessao.fases?.deslocamentoMs ?? 0) * this.fatorDaSessao(sessao)) / atual,
           esperaMs: sessao.fases?.esperaMs ?? 0,
           ondas: sessao.fases?.ondas ?? 0,
         },
@@ -79,7 +90,14 @@ export class ServicoSimulacao {
     };
     const residual = calibrar(
       casos.flatMap(({ sessao, pokemon, hunt, dia }) => {
-        const sim = this.simuladorPara(pokemon, { ...ajustes, ...dia })?.(hunt);
+        const deslocamento =
+          ajustes.deslocamentoPorAbateS !== undefined
+            ? {
+                deslocamentoPorAbateS:
+                  (ajustes.deslocamentoPorAbateS * atual) / this.fatorDaSessao(sessao),
+              }
+            : {};
+        const sim = this.simuladorPara(pokemon, { ...ajustes, ...dia, ...deslocamento })?.(hunt);
         return sim
           ? [{ abatesReais: sessao.abates, msAtivo: sessao.msAtivo, abatesHSimulado: sim.abatesH }]
           : [];

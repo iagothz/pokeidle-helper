@@ -256,6 +256,15 @@ export function AbaAutomacao({ acoes }: { acoes: AcoesAutomacao }) {
       </div>
 
       <h2 class="secao">Rotação de hunts</h2>
+      {prefs.farm.ligado && prefs.farm.item ? (
+        <p class="aviso">
+          Farmando {prefs.farm.nome ?? prefs.farm.item} (aba Drops): a rotação fica pausada enquanto
+          isso.{' '}
+          <button onClick={() => salvar({ farm: { ...prefs.farm, ligado: false } })}>
+            Parar de farmar
+          </button>
+        </p>
+      ) : null}
       <div class="controles">
         <Chave
           rotulo="Ir para a melhor hunt liberada"

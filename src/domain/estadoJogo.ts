@@ -1,4 +1,6 @@
 import type { Logger } from '../shared/logger';
+import { lerBicicleta, lerCasas, type CasaJogo, type Raridade } from './casasBikes';
+import { PARAMETROS_DROPS_PADRAO, lerParametrosDrops, type ParametrosDrops } from './drops';
 import {
   CAPTURA_PADRAO,
   PARAMETROS_COMBATE_PADRAO,
@@ -45,6 +47,9 @@ export interface Jogador {
   especiesCapturadas: ReadonlySet<number>;
   automacao: AutomacaoJogo;
   vip: boolean;
+  casas: CasaJogo[];
+  bicicleta: Raridade | null;
+  outlandTier?: number;
 }
 
 export interface TipoBoost {
@@ -122,6 +127,7 @@ export class EstadoJogo {
   private _parametrosCombate: ParametrosCombate = { ...PARAMETROS_COMBATE_PADRAO };
   private _captura: ParametrosCaptura = { ...CAPTURA_PADRAO };
   private _chanceShiny: number | null = null;
+  private _drops: ParametrosDrops = PARAMETROS_DROPS_PADRAO;
   private readonly ouvintes = new Set<Ouvinte>();
   private jogadorCache: Jogador | null = null;
 
@@ -162,6 +168,9 @@ export class EstadoJogo {
   }
   get captura(): ParametrosCaptura {
     return this._captura;
+  }
+  get drops(): ParametrosDrops {
+    return this._drops;
   }
   get chanceShiny(): number | null {
     return this._chanceShiny;
@@ -219,6 +228,7 @@ export class EstadoJogo {
     };
     this._captura = w.captura ?? { ...CAPTURA_PADRAO };
     this._chanceShiny = w.chanceShiny ?? null;
+    this._drops = lerParametrosDrops(msg as Record<string, unknown>);
     this._recebeuWelcome = true;
     this.jogadorCache = null;
     if (hunts.invalidos > 0)
@@ -254,6 +264,9 @@ export class EstadoJogo {
       especiesCapturadas: lerEspeciesCapturadas(j.pokedex),
       automacao: lerAutomacao(j.automation),
       vip: j.loja?.vip === true,
+      casas: lerCasas(j.casa),
+      bicicleta: lerBicicleta(j.bicicleta),
+      ...(j.outlandTier !== undefined ? { outlandTier: j.outlandTier } : {}),
     };
     return this.jogadorCache;
   }

@@ -134,6 +134,38 @@ describe('Coleta detalhada: troca do dia sazonal', () => {
   });
 });
 
+describe('Coleta detalhada: troca de bike', () => {
+  it('grava a bike e divide a sessão quando ela muda', () => {
+    const { r, salvas } = criar();
+    r.definirHunt('geodude', 'Geodude', 0);
+    r.registrarSazonal({ tipo: 'FIRE', escudo: false });
+    r.registrarBicicleta(null);
+    r.registrarPokemon({ id: '9', speciesId: 6, level: 207 });
+    abate(r, 0, 3);
+    r.registrarBicicleta(null);
+    expect(salvas).toHaveLength(0);
+    r.registrarBicicleta('rara');
+    expect(salvas).toHaveLength(1);
+    expect(salvas[0]).toMatchObject({ abates: 1, bicicleta: null });
+    expect(r.sessaoAtual).toMatchObject({
+      abates: 0,
+      bicicleta: 'rara',
+      sazonal: { tipo: 'FIRE', escudo: false },
+      pokemon: { id: '9', level: 207 },
+    });
+  });
+
+  it('a troca do dia sazonal mantém a bike na sessão nova', () => {
+    const { r } = criar();
+    r.definirHunt('geodude', 'Geodude', 0);
+    r.registrarSazonal({ tipo: 'FIRE', escudo: false });
+    r.registrarBicicleta('comum');
+    abate(r, 0, 3);
+    r.registrarSazonal({ tipo: 'WATER', escudo: false });
+    expect(r.sessaoAtual).toMatchObject({ bicicleta: 'comum', sazonal: { tipo: 'WATER' } });
+  });
+});
+
 describe('Coleta detalhada: linha do tempo de consumo', () => {
   it('grava poções, revives, bolas, capturas e desmaios com horário', () => {
     const { r } = criar();

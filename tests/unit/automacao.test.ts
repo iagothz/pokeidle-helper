@@ -17,6 +17,7 @@ import { Reposicao } from '../../src/content/automacao/reposicao';
 import { Rotacao, escolherHunt, type CandidataRotacao } from '../../src/content/automacao/rotacao';
 import { ServicoAutomacao } from '../../src/content/automacao/servicoAutomacao';
 import { Viagem } from '../../src/content/automacao/viagem';
+import { FarmItem } from '../../src/content/automacao/farmItem';
 import { logDeTeste } from '../helpers/log';
 
 function jogador(parcial: Partial<Jogador> = {}): Jogador {
@@ -32,6 +33,8 @@ function jogador(parcial: Partial<Jogador> = {}): Jogador {
     especiesCapturadas: new Set([10]),
     automacao: lerAutomacao({}),
     vip: true,
+    casas: [],
+    bicicleta: null,
     ...parcial,
   };
 }
@@ -428,6 +431,87 @@ describe('rotação de hunts', () => {
       expect(r.tique()).toBeNull();
       expect(destinos).toEqual([]);
     });
+  });
+});
+
+describe('farmar item', () => {
+  const MIN = 60_000;
+
+  function farm(
+    destino: { slug: string; tier: number | null } | null,
+    item: string | null = '70013',
+  ) {
+    const c = contexto(jogador({ huntSlug: 'a', outlandTier: 101 }));
+    const destinos: string[] = [];
+    let alvo = destino;
+    let ocupada = false;
+    const f = new FarmItem(c.ctx, {
+      item: () => item,
+      destino: () => alvo,
+      intervaloMs: () => 15 * MIN,
+      viajar: (s) => destinos.push(s),
+      ocupada: () => ocupada,
+    });
+    return {
+      c,
+      f,
+      destinos,
+      mudarDestino: (d: typeof destino) => (alvo = d),
+      ocupar: (v: boolean) => (ocupada = v),
+    };
+  }
+
+  it('vai já para a melhor hunt do item e ajusta o tier da Outland', () => {
+    const { c, f, destinos } = farm({ slug: 'outland', tier: 140 });
+    f.tique();
+    expect(destinos).toEqual(['outland']);
+    expect(c.enviados).toEqual([{ t: 'outland.tier', tier: 140 }]);
+  });
+
+  it('reavalia no intervalo e não repete enquanto está no lugar certo', () => {
+    const { c, f, destinos, mudarDestino } = farm({ slug: 'a', tier: null });
+    f.tique();
+    expect(destinos).toEqual([]);
+    mudarDestino({ slug: 'b', tier: null });
+    c.estado.agora = 14 * MIN;
+    f.tique();
+    expect(destinos).toEqual([]);
+    c.estado.agora = 15 * MIN;
+    f.tique();
+    expect(destinos).toEqual(['b']);
+  });
+
+  it('reavalia na hora quando o item muda e espera a viagem terminar', () => {
+    let item = '1';
+    const c = contexto(jogador({ huntSlug: 'a' }));
+    const destinos: string[] = [];
+    let ocupada = true;
+    const f = new FarmItem(c.ctx, {
+      item: () => item,
+      destino: (i) => ({ slug: `h${i}`, tier: null }),
+      intervaloMs: () => 15 * MIN,
+      viajar: (s) => destinos.push(s),
+      ocupada: () => ocupada,
+    });
+    f.tique();
+    expect(destinos).toEqual([]);
+    ocupada = false;
+    f.tique();
+    expect(destinos).toEqual(['h1']);
+    item = '2';
+    f.tique();
+    expect(destinos).toEqual(['h1', 'h2']);
+  });
+
+  it('sem hunt para o item, avisa uma vez e não viaja', () => {
+    const { c, f, destinos } = farm(null);
+    f.tique();
+    c.estado.agora = 15 * MIN;
+    f.tique();
+    expect(destinos).toEqual([]);
+    expect(c.memoria.entradas.filter((l) => l.msg.includes('Nenhuma hunt liberada'))).toHaveLength(
+      1,
+    );
   });
 });
 

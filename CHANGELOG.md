@@ -5,6 +5,34 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Não lançado]
 
+## [0.18.0] - 2026-11-28
+
+### Adicionado
+
+- Aba **Drops** com o mapa de drops do jogo:
+  - **por item:** em quais hunts e bosses cai, chance por abate, quantos abates leva em média para cair um e quanto rende por hora na sua conta;
+  - **por hunt:** tudo o que cai nela, por abate e por hora.
+  - Fontes: loot de cada espécie ponderado pelos pontos da hunt (média de mínimo e máximo), exclusivos da Outland (Bronze Boss Token e fragmentos de chave, shiny stone e bike, osso de sacrifício) com o multiplicador do tier, fragmento de ovo shiny pelos degraus de nível e drops dos bosses, inclusive os que mudam com o prêmio do dia.
+- Seletor de tier da Outland: "meu maior liberado", que acompanha o nível do treinador, ou qualquer tier de 1 a 40 para simular. A escolha fica salva.
+- **Farmar item** (aba Drops, precisa das automações ligadas): vai para a hunt liberada com mais unidades por hora do item e, na Outland, ajusta o tier com o comando novo `outland.tier`. Reavalia no intervalo da rotação, que fica pausada enquanto isso. Não entra em boss sozinho.
+
+### Corrigido
+
+- O filtro da aba Hunts usava o nível do pokémon ativo, que o jogo atualiza com atraso. Agora usa o nível do treinador, que é o que libera as hunts no jogo ("só as liberadas").
+
+## [0.17.0] - 2026-11-28
+
+### Adicionado
+
+- Casas (XP Share) e Exp. Share segurado entram nos cálculos:
+  - o ranking em XP/h mostra também o XP do **time**, que é o XP do ativo somado ao que vai para os postos das casas em uso (comum 25%, incomum 40%, rara 75%, mítica e lendária 100%, no máximo 5 casas) e para quem segura o Exp. Share (5%); a ordem continua pelo XP do ativo;
+  - a aba Progresso lista quem recebe XP Share, com XP/h e tempo até o próximo nível.
+  - O XP Share é tratado como XP extra, que não sai do ativo; o desconto é calculado no servidor e não foi confirmado.
+- Bike equipada entra nos cálculos: cada sessão grava a bike (e se divide quando você troca), a calibração converte o deslocamento medido para a bike atual (comum 2×, incomum 2,2×, rara 2,6×, mítica 3×, lendária 3,5× mais rápida no passo) e as linhas "real" do ranking reescalam só o tempo de deslocamento. Sessões antigas, sem a bike registrada, contam como feitas com a bike atual.
+- A aba Sessão mostra a bike e os postos de XP Share ativos.
+- Ranking em XP/h mostra o XP **cru** de cada hunt: a simulação do ativo sem VIP, boosts, guild, evento e sem o efeito do dia sazonal, no seu ritmo calibrado, para comparar hunts em qualquer dia.
+- Ícones de tipo do jogo no lugar do nome em "medido em dia" (aba Hunts) e no dia sazonal (aba Sessão).
+
 ## [0.16.0] - 2026-11-28
 
 ### Adicionado

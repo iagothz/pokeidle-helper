@@ -7,6 +7,7 @@ export const ABAS_PAINEL = [
   'progresso',
   'economia',
   'hunts',
+  'drops',
   'historico',
   'automacao',
   'opcoes',
@@ -32,6 +33,9 @@ export interface FiltrosUi {
   timeCriterio: 'xp' | 'gold';
   historicoHunt: string;
   metas: Record<string, number>;
+  dropsVisao: 'item' | 'hunt';
+  dropsItem: string;
+  dropsHunt: string;
 }
 
 export const FILTROS_PADRAO: Readonly<FiltrosUi> = Object.freeze({
@@ -41,6 +45,9 @@ export const FILTROS_PADRAO: Readonly<FiltrosUi> = Object.freeze({
   timeCriterio: 'xp',
   historicoHunt: '',
   metas: Object.freeze({}) as Record<string, number>,
+  dropsVisao: 'item',
+  dropsItem: '',
+  dropsHunt: '',
 });
 
 export interface PreferenciasUi {
@@ -86,6 +93,9 @@ const esquemaFiltros = z
     timeCriterio: z.enum(['xp', 'gold']).catch('xp'),
     historicoHunt: textoFiltro.catch(''),
     metas: z.unknown().optional(),
+    dropsVisao: z.enum(['item', 'hunt']).catch('item'),
+    dropsItem: textoFiltro.catch(''),
+    dropsHunt: textoFiltro.catch(''),
   })
   .transform((f) => ({ ...f, metas: lerMetas(f.metas) }));
 

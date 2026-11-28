@@ -1,6 +1,7 @@
 import type { CatalogoEspecies } from '../domain/catalogo';
 import type { Hunt, PokemonJogador, TabelaTipos } from '../domain/schemas';
 import type { Sessao } from '../domain/sessao';
+import { ajustarSessaoABike } from './bicicleta';
 import { avaliarHunt, melhorDoTime, tiposDoPokemon, type AvaliacaoTipo } from './dicasTipo';
 import { abatesPorHoraTeorico, mediaPorAbate } from './formulasJogo';
 import type { Calibracao } from './calibracao';
@@ -26,6 +27,8 @@ export interface LinhaRanking {
   sessoes: number;
   msAtivo: number;
   xpH: number;
+  xpTimeH: number;
+  xpCruH: number | null;
   goldH: number;
   custoH: number | null;
   lucroH: number | null;
@@ -47,8 +50,11 @@ export interface EntradaRanking {
   amostraMinimaMs: number;
   multiplicadores?: Multiplicadores;
   simular?: (hunt: Hunt) => ResultadoSimulacao | null;
+  simularCru?: (hunt: Hunt) => ResultadoSimulacao | null;
   calibracao?: Calibracao | null;
   tipoSazonal?: string | null;
+  fatorBikeAtual?: number;
+  fatorXpTime?: number;
 }
 
 export interface ResultadoRanking {
@@ -104,14 +110,21 @@ export function montarRanking(e: EntradaRanking): ResultadoRanking {
     const todas = porHunt.get(hunt.slug);
     if (!todas?.length) continue;
     const medicao = sessoesDoDia(todas, e.tipoSazonal, e.amostraMinimaMs);
-    const total = agregar(medicao.sessoes);
+    const fatorBike = e.fatorBikeAtual;
+    const total = agregar(
+      fatorBike === undefined
+        ? medicao.sessoes
+        : medicao.sessoes.map((s) => ajustarSessaoABike(s, fatorBike)),
+    );
     const taxas = taxasDe(total, e.precos);
+    const msMedido = medicao.sessoes.reduce((t, s) => t + s.msAtivo, 0);
     reais.set(hunt.slug, {
       ...taxas,
+      msAtivo: msMedido,
       sessoes: total.sessoes,
       ...(medicao.diaSazonalDiferente ? { diaSazonalDiferente: medicao.diaSazonalDiferente } : {}),
     });
-    if (total.msAtivo >= e.amostraMinimaMs) {
+    if (msMedido >= e.amostraMinimaMs) {
       eficiencias.push(taxas.abatesH / abatesPorHoraTeorico(hunt));
       if (total.abates > 0) custosPorAbate.push(taxas.custoPorAbate);
     }
@@ -120,6 +133,7 @@ export function montarRanking(e: EntradaRanking): ResultadoRanking {
   const custoPorAbate = mediana(custosPorAbate);
   const tiposAtivo = tiposDoPokemon(e.ativo, e.catalogo);
   const mult = e.multiplicadores ?? MULTIPLICADORES_NEUTROS;
+  const fatorTime = e.fatorXpTime ?? 1;
 
   const linhas = e.hunts.map((hunt): LinhaRanking => {
     const tipo = avaliarHunt(hunt, tiposAtivo, e.catalogo, e.tabela);
@@ -134,13 +148,18 @@ export function montarRanking(e: EntradaRanking): ResultadoRanking {
     };
     const real = reais.get(hunt.slug);
     const media = mediaPorAbate(hunt, mult.bonusLootPct);
+    const cru = e.simularCru?.(hunt) ?? null;
+    const xpCruH = cru ? cru.abatesH * (e.calibracao?.fator ?? 1) * media.xp : null;
     if (real) {
+      const xpH = real.abatesH > 0 ? real.abatesH * media.xp * mult.xpPokemon : real.xpPokemonH;
       return {
         ...base,
         fonte: real.msAtivo >= e.amostraMinimaMs ? 'real' : 'real-pouca-amostra',
         sessoes: real.sessoes,
         msAtivo: real.msAtivo,
-        xpH: real.abatesH > 0 ? real.abatesH * media.xp * mult.xpPokemon : real.xpPokemonH,
+        xpH,
+        xpTimeH: xpH * fatorTime,
+        xpCruH,
         goldH: real.goldH,
         custoH: real.custoH,
         lucroH: real.lucroLiquidoH,
@@ -159,6 +178,8 @@ export function montarRanking(e: EntradaRanking): ResultadoRanking {
       sessoes: 0,
       msAtivo: 0,
       xpH: media.xp * abatesH * mult.xpPokemon,
+      xpTimeH: media.xp * abatesH * mult.xpPokemon * fatorTime,
+      xpCruH,
       goldH,
       custoH,
       lucroH: custoH !== null ? goldH - custoH : null,

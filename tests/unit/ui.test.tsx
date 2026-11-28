@@ -24,6 +24,7 @@ function automacaoFalsa(inicial: PreferenciasAutomacao = PREFERENCIAS_AUTOMACAO_
     viagem: null,
     ultimaViagem: null,
     comandos: [],
+    farm: null,
   };
   return {
     preferencias: () => prefs,
@@ -468,6 +469,97 @@ describe('painel', () => {
     expect(texto()).toMatch(/faltam\s*[\d.]+ XP/);
   });
 
+  it('mostra bike e XP Share nas abas Sessão, Progresso e Hunts', async () => {
+    const app = criarApp();
+    const ui = montarInterface(document, app, acoesFalsas());
+    desmontar = ui.desmontar;
+    clicar(ui.raiz, 'PH');
+    await esperar(10);
+    app.receber(
+      env(
+        {
+          ...welcome,
+          estado: {
+            ...welcome.estado,
+            casa: { lista: [{ id: 1, rar: 'lendaria', postos: [2, null] }] },
+            bicicleta: { equipadaRar: 'comum' },
+          },
+        },
+        0,
+      ),
+    );
+    await esperar();
+    const texto = () => ui.raiz.textContent ?? '';
+    expect(texto()).toMatch(/Bike comum \(passo 2× mais rápido\) · XP Share: 1 posto, \+100%/);
+    clicar(ui.raiz, 'Progresso');
+    await esperar(10);
+    expect(texto()).toMatch(/XP Share\s*Squirtle\s*nv 8 · casa lendária · 100%/);
+    clicar(ui.raiz, 'Hunts');
+    await esperar(10);
+    clicar(ui.raiz, 'XP/h');
+    await esperar(10);
+    expect(texto()).toContain('XP Share ativo (+100%)');
+    expect(texto()).toMatch(/cru [\d,]+/);
+    expect(texto()).toContain(' · time');
+  });
+
+  it('aba Drops: onde cai, tier da Outland, farmar item e visão por hunt', async () => {
+    const app = criarApp();
+    const automacao = automacaoFalsa({ ...PREFERENCIAS_AUTOMACAO_PADRAO, ligada: true });
+    const ui = montarInterface(document, app, acoesFalsas(PREFERENCIAS_PADRAO, automacao));
+    desmontar = ui.desmontar;
+    clicar(ui.raiz, 'PH');
+    await esperar(10);
+    app.receber(
+      env(
+        {
+          ...welcome,
+          hunts: [
+            ...welcome.hunts,
+            {
+              slug: 'outland-1',
+              nome: 'Outland',
+              nivel: 150,
+              area: 'outland',
+              especies: [{ pokeId: 4, pontos: 1 }],
+            },
+          ],
+          estado: { ...welcome.estado, level: 600 },
+        },
+        0,
+      ),
+    );
+    await esperar();
+    clicar(ui.raiz, 'Drops');
+    await esperar(10);
+    const texto = () => ui.raiz.textContent ?? '';
+    const select = (rotulo: string) =>
+      ui.raiz.querySelector(`select[aria-label="${rotulo}"]`) as HTMLSelectElement;
+    expect(texto()).toContain('Meu maior liberado (Outland 2, ×1,1)');
+    select('Item').value = '70013';
+    select('Item').dispatchEvent(new Event('change', { bubbles: true }));
+    await esperar(10);
+    expect(texto()).toMatch(/Outland\s*nv 150\s*Outland/);
+    expect(texto()).toContain('0,00044%');
+    clicar(ui.raiz, 'Farmar este item');
+    await esperar(10);
+    expect(automacao.salvar).toHaveBeenLastCalledWith(
+      expect.objectContaining({ farm: { ligado: true, item: '70013', nome: 'Bicycle Fragment' } }),
+    );
+    expect(texto()).toContain('Farmando Bicycle Fragment');
+    select('Tier da Outland').value = '140';
+    select('Tier da Outland').dispatchEvent(new Event('change', { bubbles: true }));
+    await esperar(10);
+    expect(automacao.preferencias().outlandTier).toBe(140);
+    expect(texto()).toContain('0,008%');
+    clicar(ui.raiz, 'Por hunt');
+    await esperar(10);
+    select('Hunt').value = 'outland-1';
+    select('Hunt').dispatchEvent(new Event('change', { bubbles: true }));
+    await esperar(10);
+    expect(texto()).toContain('Bronze Boss Token');
+  });
+
   it('mostra onde vai o tempo: luta, deslocamento e espera de onda', async () => {
     const app = criarApp();
     const ui = montarInterface(document, app, acoesFalsas());
@@ -656,6 +748,9 @@ describe('painel', () => {
     expect(texto).toContain('O dia sazonal mudou de FIRE para STEEL');
     expect(texto).toContain('perdeu o bônus do dia');
     expect(texto).toContain('Dia sazonal: STEEL');
+    expect(ui.raiz.querySelector('img.icone-tipo')?.getAttribute('src')).toBe(
+      '/img/tipos/steel.svg',
+    );
     clicar(ui.raiz, 'Entendi');
     await esperar(10);
     expect(ui.raiz.textContent).not.toContain('O dia sazonal mudou');
@@ -739,7 +834,7 @@ describe('painel', () => {
     );
   });
 
-  it('filtra as hunts pelo nível do pokémon ativo no formato real do estado', async () => {
+  it('filtra as hunts liberadas pelo nível do treinador, como o jogo', async () => {
     const app = criarApp();
     const ui = montarInterface(document, app, acoesFalsas());
     desmontar = ui.desmontar;
@@ -754,15 +849,14 @@ describe('painel', () => {
     await esperar(10);
     const nomes = () =>
       [...ui.raiz.querySelectorAll('tbody td:first-child')].map((td) => td.textContent ?? '');
-    expect(nomes().some((n) => n.includes('Geodude'))).toBe(false);
-    expect(nomes().some((n) => n.includes('Oddish'))).toBe(true);
-    expect(ui.raiz.textContent).toMatch(/até o nível do ativo \(5\)/);
+    expect(nomes().some((n) => n.includes('Bellsprout'))).toBe(true);
+    expect(nomes().some((n) => n.includes('Oddish'))).toBe(false);
+    expect(ui.raiz.textContent).toMatch(/só as liberadas \(treinador nv 4\)/);
 
-    app.receber(
-      env({ t: 'estado', estado: { pkMud: [{ id: 1, speciesId: 4, level: 50 }] } }, 1000),
-    );
+    app.receber(env({ t: 'estado', estado: { level: 10 } }, 1000));
     await esperar();
     expect(nomes().some((n) => n.includes('Geodude'))).toBe(true);
+    expect(ui.raiz.textContent).toMatch(/treinador nv 10/);
   });
 
   it('mostra os bônus ativos aplicados às estimativas', async () => {
@@ -795,7 +889,7 @@ describe('painel', () => {
     );
   });
 
-  it('avisa quando o nível do ativo é desconhecido em vez de filtrar em silêncio', async () => {
+  it('avisa quando o nível do treinador é desconhecido em vez de filtrar em silêncio', async () => {
     const app = criarApp();
     const ui = montarInterface(document, app, acoesFalsas());
     desmontar = ui.desmontar;
@@ -807,7 +901,7 @@ describe('painel', () => {
     await esperar(10);
     (ui.raiz.querySelector('input[type="checkbox"]') as HTMLInputElement).click();
     await esperar(10);
-    expect(ui.raiz.textContent).toContain('nível do pokémon ativo ainda não foi identificado');
+    expect(ui.raiz.textContent).toContain('nível do treinador ainda não foi identificado');
   });
 
   it('minimiza, restaura e salva a preferência', async () => {

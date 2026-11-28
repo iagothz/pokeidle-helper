@@ -36,3 +36,15 @@ export function comSinal(v: number): string {
   const texto = curto(v);
   return v > 0 && Math.round(v) !== 0 ? `+${texto}` : texto;
 }
+
+const significativo = new Intl.NumberFormat('pt-BR', { maximumSignificantDigits: 3 });
+
+export function chance(p: number | null | undefined): string {
+  if (p === null || p === undefined || !Number.isFinite(p)) return '—';
+  return `${significativo.format(p * 100)}%`;
+}
+
+export function quantidade(v: number | null | undefined): string {
+  if (v === null || v === undefined || !Number.isFinite(v)) return '—';
+  return Math.abs(v) < 10 ? significativo.format(v) : curto(v);
+}

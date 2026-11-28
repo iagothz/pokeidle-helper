@@ -393,6 +393,90 @@ describe('Aplicacao: troca do dia sazonal', () => {
   });
 });
 
+describe('Aplicacao: casas e bike', () => {
+  const env = (dados: unknown, recebidoEm: number) => ({
+    origem: 'pokeidle-helper' as const,
+    v: 1 as const,
+    tipo: 'mensagem' as const,
+    recebidoEm,
+    dados,
+  });
+
+  it('mostra a bike, os postos e a previsão de quem recebe XP Share', async () => {
+    const app = criarApp();
+    await app.carregarHistorico();
+    app.receber(
+      env(
+        {
+          ...welcome,
+          estado: {
+            ...welcome.estado,
+            pokemons: [
+              ...welcome.estado.pokemons,
+              { id: 3, level: 10, xp: 0, xpNivel: 0, xpProximo: 1000, heldItemId: 70050 },
+            ],
+            casa: { lista: [{ id: 1, rar: 'rara', postos: [2] }] },
+            bicicleta: { equipadaRar: 'rara' },
+          },
+        },
+        0,
+      ),
+    );
+    const m = app.modelo();
+    expect(m.farm).toEqual({
+      bicicleta: 'rara',
+      fatorBike: 2.6,
+      postos: 1,
+      comItem: 1,
+      pctXpShare: 0.8,
+    });
+    const share = m.progresso!.xpShare;
+    expect(share.map((r) => [r.receptor.pokemonId, r.receptor.pct])).toEqual([
+      ['2', 0.75],
+      ['3', 0.05],
+    ]);
+    expect(share[1]!.pokemon?.level).toBe(10);
+    expect(m.ranking!.linhas[0]!.xpTimeH).toBeCloseTo(m.ranking!.linhas[0]!.xpH * 1.8, 6);
+  });
+});
+
+describe('Aplicacao: mapa de drops', () => {
+  it('monta o mapa com o tier escolhido e acha a hunt para farmar um item', async () => {
+    const app = criarApp();
+    await app.carregarHistorico();
+    const outland = {
+      slug: 'outland-1',
+      nome: 'Outland',
+      nivel: 150,
+      area: 'outland',
+      especies: [{ pokeId: 4, pontos: 1 }],
+    };
+    app.receber({
+      origem: 'pokeidle-helper' as const,
+      v: 1 as const,
+      tipo: 'mensagem' as const,
+      recebidoEm: 0,
+      dados: {
+        ...welcome,
+        hunts: [...welcome.hunts, outland],
+        estado: { ...welcome.estado, level: 600 },
+      },
+    });
+    const m = app.drops('maximo');
+    expect(m.tier).toMatchObject({ numero: 2, mult: 1.1 });
+    expect(m.itens.map((i) => i.chave)).toContain('70013');
+    const bike = m.linhas
+      .find((l) => l.slug === 'outland-1')!
+      .drops.find((d) => d.chave === '70013')!;
+    expect(bike.chance).toBeCloseTo(0.000004 * 1.1, 12);
+    expect(bike.porHora).toBeGreaterThan(0);
+    expect(app.drops(140).tier?.mult).toBe(20);
+    expect(app.destinoFarm('70013', 'maximo')).toEqual({ slug: 'outland-1', tier: 102 });
+    expect(app.destinoFarm('70013', 140)).toBeNull();
+    expect(app.destinoFarm('nada', 'maximo')).toBeNull();
+  });
+});
+
 describe('Aplicacao.carregarHistorico', () => {
   it('normaliza sessões salvas por versões anteriores', async () => {
     const antiga = {

@@ -6,6 +6,7 @@ import { AutoBallDex } from './autoBallDex';
 import { CapturaCaidos, type RaizDom } from './capturaCaidos';
 import type { ContextoAutomacao } from './contexto';
 import { Emissor, type RegistroComando } from './emissor';
+import { FarmItem, type DestinoFarm } from './farmItem';
 import { MelhorAtivo } from './melhorAtivo';
 import { Reposicao } from './reposicao';
 import { Rotacao, type CandidataRotacao } from './rotacao';
@@ -19,6 +20,7 @@ export interface DependenciasAutomacao {
   melhorDaHunt: (slug: string) => string | null;
   candidatasRotacao: () => readonly CandidataRotacao[];
   especiePorNome: (nome: string) => number | undefined;
+  destinoFarm?: (item: string) => DestinoFarm | null;
   dom: RaizDom;
   agora?: () => number;
   log: Logger;
@@ -30,6 +32,7 @@ export interface ModeloAutomacao {
   viagem: StatusViagem | null;
   ultimaViagem: ResultadoViagem | null;
   comandos: readonly RegistroComando[];
+  farm: DestinoFarm | null;
 }
 
 export class ServicoAutomacao {
@@ -41,6 +44,7 @@ export class ServicoAutomacao {
   private readonly reposicao: Reposicao;
   private readonly melhorAtivo: MelhorAtivo;
   private readonly rotacao: Rotacao;
+  private readonly farm: FarmItem;
 
   constructor(private readonly d: DependenciasAutomacao) {
     const agora = d.agora ?? Date.now;
@@ -69,6 +73,17 @@ export class ServicoAutomacao {
       intervaloMs: () => p().rotacao.reavaliarMin * 60_000,
       margem: () => p().rotacao.margemPct / 100,
     });
+    this.farm = new FarmItem(this.ctx, {
+      item: () => p().farm.item,
+      destino: (item) => d.destinoFarm?.(item) ?? null,
+      intervaloMs: () => p().rotacao.reavaliarMin * 60_000,
+      viajar: (slug) => this.viagem.iniciar(slug),
+      ocupada: () => this.viagem.status !== null,
+    });
+  }
+
+  private farmAtivo(p: PreferenciasAutomacao): boolean {
+    return p.farm.ligado && p.farm.item !== null && this.d.destinoFarm !== undefined;
   }
 
   viajar(slug: string): boolean {
@@ -87,14 +102,21 @@ export class ServicoAutomacao {
     if (!p.ligada) {
       this.viagem.cancelar();
       this.rotacao.reiniciar();
+      this.farm.reiniciar();
       return;
     }
     this.viagem.tique();
     if (p.autoBallDex && this.d.jogador()?.vip === false) this.caidos.tique();
     if (p.reposicao.ligada) this.reposicao.tique();
     if (p.melhorAtivo && !this.viagem.status) this.melhorAtivo.tique();
-    if (p.rotacao.ligada) this.rotacao.tique();
-    else this.rotacao.reiniciar();
+    if (this.farmAtivo(p)) {
+      this.rotacao.reiniciar();
+      this.farm.tique();
+    } else {
+      this.farm.reiniciar();
+      if (p.rotacao.ligada) this.rotacao.tique();
+      else this.rotacao.reiniciar();
+    }
   }
 
   aoEventosBatalha(eventos: readonly unknown[]): void {
@@ -120,6 +142,7 @@ export class ServicoAutomacao {
       viagem: this.viagem.status,
       ultimaViagem: this.viagem.ultimo,
       comandos: this.emissor.historico(),
+      farm: this.farm.destino,
     };
   }
 }

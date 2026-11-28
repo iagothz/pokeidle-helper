@@ -1,4 +1,5 @@
 import type { Logger } from '../shared/logger';
+import type { Raridade } from './casasBikes';
 import {
   ContadorAbate,
   TrechoAberto,
@@ -48,6 +49,7 @@ export interface Sessao {
   fases: Fases;
   pokemon?: PokemonDaSessao;
   sazonal?: SazonalDaSessao;
+  bicicleta?: Raridade | null;
   trechos: Trecho[];
   abatesDetalhe: AbateRegistrado[];
   consumo: ConsumoRegistrado[];
@@ -400,15 +402,43 @@ export class RastreadorSessao {
       return;
     }
     if (s.sazonal.tipo === z.tipo && s.sazonal.escudo === z.escudo) return;
-    const em = this.ultimoMomento;
-    const identidade = { ...(this.trecho?.identidade ?? {}), tipoSazonal: z.tipo };
-    const pokemon = s.pokemon;
     this.log.info('Dia sazonal mudou; sessão dividida', { de: s.sazonal, para: z });
-    this.encerrar('troca do dia sazonal', em);
+    this.dividir('troca do dia sazonal', { tipoSazonal: z.tipo }, (nova) => {
+      nova.sazonal = { ...z };
+    });
+  }
+
+  registrarBicicleta(b: Raridade | null): void {
+    const s = this.atual;
+    if (!s) return;
+    if (s.bicicleta === undefined) {
+      s.bicicleta = b;
+      return;
+    }
+    if (s.bicicleta === b) return;
+    this.log.info('Bike mudou; sessão dividida', { de: s.bicicleta, para: b });
+    this.dividir('troca de bike', {}, (nova) => {
+      nova.bicicleta = b;
+    });
+  }
+
+  private dividir(
+    motivo: string,
+    identidadeNova: Partial<IdentidadeTrecho>,
+    ajustar: (nova: Sessao) => void,
+  ): void {
+    const s = this.atual;
+    if (!s) return;
+    const em = this.ultimoMomento;
+    const identidade = { ...(this.trecho?.identidade ?? {}), ...identidadeNova };
+    const { pokemon, sazonal, bicicleta } = s;
+    this.encerrar(motivo, em);
     this.iniciar(s.huntSlug, s.huntNome, em, identidade);
     const nova = this.atual as Sessao | null;
     if (!nova) return;
-    nova.sazonal = { ...z };
+    if (sazonal) nova.sazonal = { ...sazonal };
+    if (bicicleta !== undefined) nova.bicicleta = bicicleta;
+    ajustar(nova);
     if (!pokemon) return;
     const level = identidade.level ?? pokemon.levelFinal ?? pokemon.level;
     nova.pokemon = {

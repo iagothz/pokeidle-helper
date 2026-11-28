@@ -76,6 +76,7 @@ export const esquemaPokemon = z.object({
     .catch(undefined),
   tmFisico: z.boolean().optional().catch(undefined),
   slot: z.coerce.number().nullable().optional().catch(undefined),
+  heldItemId: z.coerce.number().int().positive().optional().catch(undefined),
   tmAoe: z
     .unknown()
     .transform((v) => (v === undefined || v === null ? undefined : !!v))
@@ -99,6 +100,9 @@ export const esquemaJogador = z.object({
   pokedex: z.unknown().optional(),
   automation: z.unknown().optional(),
   loja: z.object({ vip: z.unknown().optional() }).optional().catch(undefined),
+  casa: z.unknown().optional(),
+  outlandTier: z.coerce.number().int().positive().optional().catch(undefined),
+  bicicleta: z.unknown().optional(),
 });
 
 export function lerEspeciesCapturadas(bruto: unknown): Set<number> {

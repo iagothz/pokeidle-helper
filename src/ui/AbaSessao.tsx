@@ -1,6 +1,7 @@
 import { ID_TOTAL, type Autonomia } from '../analysis/autonomia';
 import type { PrevisaoNivel } from '../analysis/metas';
-import type { ModeloSazonal, ModeloSessao } from '../content/aplicacao';
+import type { ModeloFarm, ModeloSazonal, ModeloSessao } from '../content/aplicacao';
+import { ROTULO_RARIDADE } from '../domain/casasBikes';
 import { comSinal, curto, duracao, fracao, numero } from './formatar';
 import {
   notaAutonomia,
@@ -10,7 +11,7 @@ import {
   type Nota,
   type NotaDinamica,
 } from './tons';
-import { Kpi, Metrica, SeloTipo, Valor, explicar } from './visual';
+import { IconeTipo, Kpi, Metrica, SeloTipo, Valor, explicar } from './visual';
 
 const AMOSTRA_PARA_COMPARAR_MS = 2 * 60_000;
 
@@ -298,9 +299,28 @@ function LinhaSazonal({ sazonal }: { sazonal: ModeloSazonal | null }) {
   const restante = sazonal.fim !== null ? sazonal.fim - Date.now() : null;
   return (
     <p class="muted">
-      Dia sazonal: <strong>{sazonal.tipo}</strong>
+      Dia sazonal: <strong>{sazonal.tipo}</strong> <IconeTipo tipo={sazonal.tipo} />
       {sazonal.ativoDoTipo ? ' (seu ativo é do tipo: dano ×2 e recebe ÷4)' : ''}
       {restante !== null && restante > 0 ? ` · troca em ${duracao(restante)}` : ''}
+    </p>
+  );
+}
+
+function LinhaFarm({ farm }: { farm: ModeloFarm | null }) {
+  if (!farm) return null;
+  const bike = farm.bicicleta
+    ? `Bike ${ROTULO_RARIDADE[farm.bicicleta]} (passo ${fracao(farm.fatorBike)}× mais rápido)`
+    : 'A pé';
+  const partes = [
+    farm.postos ? `${numero(farm.postos)} ${farm.postos === 1 ? 'posto' : 'postos'}` : null,
+    farm.comItem ? `${numero(farm.comItem)} com Exp. Share` : null,
+  ].filter(Boolean);
+  return (
+    <p class="muted">
+      {bike}
+      {partes.length
+        ? ` · XP Share: ${partes.join(', ')}, +${numero(Math.round(farm.pctXpShare * 100))}% do XP do ativo`
+        : ''}
     </p>
   );
 }
@@ -308,14 +328,17 @@ function LinhaSazonal({ sazonal }: { sazonal: ModeloSazonal | null }) {
 export function AbaSessao({
   sessao,
   sazonal = null,
+  farm = null,
 }: {
   sessao: ModeloSessao | null;
   sazonal?: ModeloSazonal | null;
+  farm?: ModeloFarm | null;
 }) {
   if (!sessao)
     return (
       <>
         <LinhaSazonal sazonal={sazonal} />
+        <LinhaFarm farm={farm} />
         <p class="muted">Nenhuma hunt ativa. Entre numa hunt para começar a medir.</p>
       </>
     );
@@ -329,6 +352,7 @@ export function AbaSessao({
         </span>
       </p>
       <LinhaSazonal sazonal={sazonal} />
+      <LinhaFarm farm={farm} />
       <Alertas sessao={sessao} nomeAtivo={nomeAtivo} />
       <Placar sessao={sessao} />
       <Grade sessao={sessao} />

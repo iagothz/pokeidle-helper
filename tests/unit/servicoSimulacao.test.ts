@@ -66,6 +66,29 @@ describe('ServicoSimulacao', () => {
     expect(ajustado.acoesPorAbateMedio).toBeLessThan(sim.acoesPorAbateMedio);
   });
 
+  it('converte o deslocamento medido de bike para a bike atual', () => {
+    const { servico, estado } = criar({ bicicleta: { equipadaRar: 'comum' } });
+    const hunt = estado.huntPorSlug('geodude')!;
+    const base: Sessao = {
+      ...novaSessao('geodude', 'Geodude', 0),
+      msAtivo: 3_600_000,
+      abates: 100,
+      fases: { lutaMs: 1_000_000, deslocamentoMs: 300_000, esperaMs: 80_000, ondas: 40 },
+      pokemon: { id: '1', speciesId: 4, level: 5 },
+      sazonal: { tipo: null, escudo: false },
+    };
+    const aPe = servico.calibracao([{ ...base, bicicleta: null }])!;
+    expect(aPe.ajustes).toMatchObject({ deslocamentoPorAbateS: 1.5 });
+    const mesma = servico.calibracao([{ ...base, bicicleta: 'comum' }])!;
+    expect(mesma.ajustes).toMatchObject({ deslocamentoPorAbateS: 3 });
+    const semRegistro = servico.calibracao([base])!;
+    expect(semRegistro.ajustes).toMatchObject({ deslocamentoPorAbateS: 3 });
+    expect(aPe.fator).toBeCloseTo(mesma.fator, 6);
+    expect(
+      servico.simuladorPara(estado.pokemonAtivo()!, aPe.ajustes)!(hunt)!.abatesH,
+    ).toBeGreaterThan(servico.simuladorPara(estado.pokemonAtivo()!, mesma.ajustes)!(hunt)!.abatesH);
+  });
+
   it('simula cada sessão no seu próprio dia sazonal', () => {
     const FIM = 10 * 86_400_000;
     const { servico, estado } = criar({ diaSazonal: { tipo: 'FIRE', fim: FIM } });

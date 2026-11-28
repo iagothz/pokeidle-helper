@@ -115,6 +115,20 @@ export function Ponto({ nota }: { nota: Nota | null }) {
   );
 }
 
+export function IconeTipo({ tipo }: { tipo: string }) {
+  const nome = tipo.toUpperCase();
+  return (
+    <img
+      class="icone-tipo"
+      src={`/img/tipos/${tipo.toLowerCase()}.svg`}
+      alt={nome}
+      title={nome}
+      width={14}
+      height={14}
+    />
+  );
+}
+
 export function SeloTipo({ c, perigo }: { c: Classificacao; perigo?: boolean | undefined }) {
   return (
     <>

@@ -4,7 +4,8 @@ import { etaPelaCurva } from '../analysis/curvaNivel';
 import type { BonusAtivo } from '../analysis/multiplicadores';
 import { etaComBonus, xpTotalDoNivel, type Eta, type RitmoXp } from '../analysis/progressao';
 import type { PokemonJogador } from '../domain/schemas';
-import { duracao, fracao, numero } from './formatar';
+import { ROTULO_RARIDADE } from '../domain/casasBikes';
+import { curto, duracao, fracao, numero } from './formatar';
 import { Valor } from './visual';
 import { comMeta, usarFiltros } from './filtros';
 
@@ -211,6 +212,41 @@ export function AbaProgresso({ modelo }: { modelo: Modelo }) {
           {numero(ativo.evolucao.faltamXp)} XP, cerca de {numero(ativo.evolucao.abates)} abates (
           {tempo(ativo.evolucao.msAte)}).
         </p>
+      ) : null}
+      {p.xpShare.length ? (
+        <>
+          <h2 class="secao">XP Share</h2>
+          <table>
+            <tbody>
+              {p.xpShare.map((r) => (
+                <tr key={r.receptor.pokemonId}>
+                  <td>
+                    {r.pokemon ? nomeDe(r.pokemon) : `Pokémon ${r.receptor.pokemonId}`}{' '}
+                    <span class="muted">
+                      {r.pokemon?.level !== undefined ? `nv ${numero(r.pokemon.level)} · ` : ''}
+                      {r.receptor.fonte === 'casa'
+                        ? `casa ${ROTULO_RARIDADE[r.receptor.raridade]}`
+                        : 'Exp. Share'}{' '}
+                      · {numero(Math.round(r.receptor.pct * 100))}%
+                    </span>
+                  </td>
+                  <td class="num">
+                    <Valor nota={0}>{curto(r.xpH)} XP/h</Valor>
+                    <br />
+                    <span class="muted">
+                      {r.previsao?.nivelAlvo
+                        ? `nv ${numero(r.previsao.nivelAlvo)} em ${tempo(r.previsao.msAte)}`
+                        : '—'}
+                    </span>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p class="muted">
+            Considera o XP Share como XP extra, calculado sobre o XP/h do ativo na hunt atual.
+          </p>
+        </>
       ) : null}
       <h2 class="secao">Pokémons travados pelo nível do treinador</h2>
       {p.travados.length ? (

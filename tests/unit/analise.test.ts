@@ -17,6 +17,7 @@ import {
   tiposDoPokemon,
 } from '../../src/analysis/dicasTipo';
 import { montarRanking, ordenar } from '../../src/analysis/ranking';
+import { MULTIPLICADORES_NEUTROS } from '../../src/analysis/multiplicadores';
 import { novaSessao, type Sessao } from '../../src/domain/sessao';
 import { CatalogoEspecies, CatalogoItens } from '../../src/domain/catalogo';
 import welcome from '../fixtures/welcome.json';
@@ -319,6 +320,32 @@ describe('ranking de hunts', () => {
     expect(b.xpH).toBeCloseTo(300 * 8, 6);
   });
 
+  it('linha real reescala o deslocamento para a bike atual e soma o XP do time', () => {
+    const aPe: Sessao = {
+      ...sessaoReal('bellsprout', 3_600_000, 300),
+      fases: { lutaMs: 1_800_000, deslocamentoMs: 1_800_000, esperaMs: 0, ondas: 0 },
+      bicicleta: null,
+    };
+    const r = montarRanking({
+      hunts,
+      sessoes: [aPe],
+      catalogo: especies,
+      tabela,
+      ativo: charmander,
+      time: [charmander],
+      precos,
+      amostraMinimaMs: 900_000,
+      fatorBikeAtual: 2,
+      fatorXpTime: 1.8,
+    });
+    const b = r.linhas.find((l) => l.slug === 'bellsprout')!;
+    expect(b.abatesH).toBeCloseTo(400, 6);
+    expect(b.xpH).toBeCloseTo(400 * 8, 6);
+    expect(b.xpTimeH).toBeCloseTo(400 * 8 * 1.8, 6);
+    const g = r.linhas.find((l) => l.slug === 'geodude')!;
+    expect(g.xpTimeH).toBeCloseTo(g.xpH * 1.8, 6);
+  });
+
   it('linha real prefere as sessões do dia sazonal atual', () => {
     const doDia = (tipo: string, msAtivo: number, abates: number): Sessao => ({
       ...sessaoReal('bellsprout', msAtivo, abates),
@@ -420,6 +447,43 @@ describe('ranking de hunts', () => {
     });
     expect(semCalib.linhas.find((l) => l.slug === 'bellsprout')!.abatesH).toBe(1000);
     expect(semCalib.linhas.find((l) => l.slug === 'geodude')!.fonte).toBe('teorico');
+  });
+
+  it('XP cru: simulação sem dia sazonal, sem bônus de XP, com o ritmo calibrado', () => {
+    const simularCru = (h: Hunt) => ({
+      abatesH: h.slug === 'geodude' ? 40 : 400,
+      tAbateMedioS: 9,
+      acoesPorAbateMedio: 4,
+      segundosParaDesmaiar: null,
+      porEspecie: [],
+    });
+    const r = montarRanking({
+      hunts,
+      sessoes: [sessaoReal('bellsprout', 3_600_000, 300)],
+      catalogo: especies,
+      tabela,
+      ativo: charmander,
+      time: [charmander],
+      precos,
+      amostraMinimaMs: 900_000,
+      simularCru,
+      calibracao: { fator: 0.5, sessoes: 3 },
+      multiplicadores: { ...MULTIPLICADORES_NEUTROS, xpPokemon: 2.25 },
+    });
+    const g = r.linhas.find((l) => l.slug === 'geodude')!;
+    expect(g.xpCruH).toBeCloseTo(20 * xpDoNivel(geodude.nivel), 6);
+    const b = r.linhas.find((l) => l.slug === 'bellsprout')!;
+    expect(b.xpCruH).toBeCloseTo(200 * xpDoNivel(bellsprout.nivel), 6);
+    const semSimulador = montarRanking({
+      hunts,
+      sessoes: [],
+      catalogo: especies,
+      tabela,
+      time: [],
+      precos,
+      amostraMinimaMs: 900_000,
+    });
+    expect(semSimulador.linhas[0]!.xpCruH).toBeNull();
   });
 
   it('desempata pela fonte e pelo nível', () => {

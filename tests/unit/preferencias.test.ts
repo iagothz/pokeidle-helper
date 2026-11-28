@@ -35,8 +35,12 @@ describe('lerPreferencias', () => {
       timeCriterio: 'gold',
       historicoHunt: 'sunkern',
       metas: { Treinador: 400, Ativo: 390 },
+      dropsVisao: 'hunt',
+      dropsItem: '70013',
+      dropsHunt: 'outland-1',
     };
     expect(lerPreferencias({ filtros }).filtros).toEqual(filtros);
+    expect(lerPreferencias({ filtros: { dropsVisao: 'x' } }).filtros.dropsVisao).toBe('item');
   });
 
   it('filtro inválido volta ao padrão só naquele campo', () => {

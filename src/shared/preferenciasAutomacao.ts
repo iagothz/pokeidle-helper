@@ -9,6 +9,9 @@ export const MARGEM_PCT_PADRAO = 5;
 
 export type KindCompra = 'ball' | 'item';
 export type CriterioRotacao = 'lucro' | 'xp' | 'nivel';
+export type EscolhaTierOutland = 'maximo' | number;
+export const TIER_OUTLAND_MIN = 101;
+export const TIER_OUTLAND_MAX = 200;
 
 export interface RegraReposicao {
   kind: KindCompra;
@@ -29,6 +32,8 @@ export interface PreferenciasAutomacao {
     reavaliarMin: number;
     margemPct: number;
   };
+  outlandTier: EscolhaTierOutland;
+  farm: { ligado: boolean; item: string | null; nome: string | null };
 }
 
 export const PREFERENCIAS_AUTOMACAO_PADRAO: Readonly<PreferenciasAutomacao> =
@@ -44,6 +49,8 @@ export const PREFERENCIAS_AUTOMACAO_PADRAO: Readonly<PreferenciasAutomacao> =
       reavaliarMin: REAVALIAR_MIN_PADRAO,
       margemPct: MARGEM_PCT_PADRAO,
     },
+    outlandTier: 'maximo',
+    farm: { ligado: false, item: null, nome: null },
   });
 
 const quantidade = z.number().int().min(0).max(1_000_000);
@@ -87,6 +94,20 @@ const esquema = z.object({
       margemPct: z.number().min(0).max(50).catch(MARGEM_PCT_PADRAO),
     })
     .catch({ ...PREFERENCIAS_AUTOMACAO_PADRAO.rotacao }),
+  outlandTier: z
+    .union([z.literal('maximo'), z.number().int().min(TIER_OUTLAND_MIN).max(TIER_OUTLAND_MAX)])
+    .catch('maximo'),
+  farm: z
+    .object({
+      ligado: z.boolean().catch(false),
+      item: z
+        .string()
+        .regex(/^(\d{1,10}|nome:.{1,80})$/)
+        .nullable()
+        .catch(null),
+      nome: z.string().max(80).nullable().catch(null),
+    })
+    .catch({ ligado: false, item: null, nome: null }),
 });
 
 export function lerPreferenciasAutomacao(bruto: unknown): PreferenciasAutomacao {

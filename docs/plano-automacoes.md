@@ -12,6 +12,7 @@ Status: **implementado**, falta o teste manual no jogo. Referência das mensagen
 | 3   | Reposição de balls, poções e revives         | `shop.buy { kind, id, qty }`                                                       | desligada |
 | 4   | Trocar o ativo pelo melhor da hunt           | `team.active { pokemonId }`                                                        | desligada |
 | 5   | Rotação de hunts                             | viagem (1) quando o nível libera uma hunt nova                                     | desligada |
+| 6   | Farmar item (aba Drops)                      | viagem (1) para a melhor hunt do item e `outland.tier { tier }` na Outland         | desligada |
 
 \* Só age quando você clica numa hunt; depende da chave geral.
 

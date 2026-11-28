@@ -12,6 +12,39 @@ const esquemaGolpe = z.object({
   learnLevel: numeroOpcional,
 });
 
+const esquemaLoot = z.object({
+  name: z.string().min(1),
+  chance: z.coerce.number().finite().positive(),
+  minCount: z.coerce.number().finite().min(0).catch(1),
+  maxCount: z.coerce.number().finite().min(0).catch(1),
+});
+
+const PROBABILIDADE_POR_CHANCE = 1 / 100_000;
+
+function lerLoot(bruto: unknown): LootEspecie[] {
+  if (!Array.isArray(bruto)) return [];
+  return bruto.flatMap((l): LootEspecie[] => {
+    const r = esquemaLoot.safeParse(l);
+    if (!r.success) return [];
+    const min = r.data.minCount;
+    return [
+      {
+        nome: r.data.name,
+        chance: Math.min(1, r.data.chance * PROBABILIDADE_POR_CHANCE),
+        min,
+        max: Math.max(min, r.data.maxCount),
+      },
+    ];
+  });
+}
+
+export interface LootEspecie {
+  nome: string;
+  chance: number;
+  min: number;
+  max: number;
+}
+
 const esquemaEspecie = z.object({
   pokeId: z.coerce.number(),
   name: z.string().catch(''),
@@ -28,6 +61,7 @@ const esquemaEspecie = z.object({
   evolveLevel: numeroOpcional,
   priceNpc: numeroOpcional,
   attacks: z.array(esquemaGolpe.partial()).optional().catch([]),
+  loot: z.unknown().optional(),
 });
 
 export type Categoria = 'PHYSICAL' | 'SPECIAL';
@@ -61,6 +95,7 @@ export interface Especie {
   evolvesToId: number;
   evolveLevel: number;
   priceNpc: number;
+  loot: LootEspecie[];
 }
 
 const esquemaItemCatalogo = z.object({
@@ -203,6 +238,7 @@ export class CatalogoEspecies {
         evolvesToId: e.evolvesToId ?? 0,
         evolveLevel: e.evolveLevel ?? 0,
         priceNpc: e.priceNpc ?? 0,
+        loot: lerLoot(e.loot),
       });
       adicionadas++;
     }

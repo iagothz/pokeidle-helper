@@ -15,12 +15,13 @@ import { AbaEconomia } from './AbaEconomia';
 import { AbaSessao } from './AbaSessao';
 import { AbaProgresso } from './AbaProgresso';
 import { AbaTime } from './AbaTime';
+import { AbaDrops } from './AbaDrops';
 import { AbaAutomacao, usarModeloAutomacao, type AcoesAutomacao } from './AbaAutomacao';
 import { usarArraste } from './arraste';
 import { FiltrosContexto, usarFiltros } from './filtros';
 import { comSinal, curto, duracao, fracao, numero } from './formatar';
 import { notaGeral, notaSinal, notaPercentil } from './tons';
-import { Barra, Metrica, Ponto, SeloTipo, Valor } from './visual';
+import { Barra, IconeTipo, Metrica, Ponto, SeloTipo, Valor } from './visual';
 
 export interface AcoesPainel {
   exportarDados(): void;
@@ -125,6 +126,7 @@ const ABAS: readonly (readonly [Aba, string])[] = [
   ['progresso', 'Progresso'],
   ['economia', 'Economia'],
   ['hunts', 'Hunts'],
+  ['drops', 'Drops'],
   ['historico', 'Histórico'],
   ['automacao', 'Automação'],
   ['opcoes', 'Opções'],
@@ -184,7 +186,7 @@ function AbaHunts({ modelo, automacao }: { modelo: Modelo; automacao: AcoesAutom
   const definirOcultar = (v: boolean) => definir({ huntsAteNivelAtivo: v });
   const ranking = modelo.ranking;
   if (!ranking) return <p class="muted">O ranking aparece depois do login no jogo.</p>;
-  const limite = ocultarAltas && modelo.nivelAtivo !== null ? modelo.nivelAtivo : undefined;
+  const limite = ocultarAltas && modelo.nivelTreinador !== null ? modelo.nivelTreinador : undefined;
   const linhas = ordenar(ranking.linhas, criterio, limite).slice(0, 60);
   const valorDe = (l: LinhaRanking) => (criterio === 'xp' ? l.xpH : (l.lucroH ?? l.goldH));
   const valores = linhas.map(valorDe);
@@ -206,8 +208,8 @@ function AbaHunts({ modelo, automacao }: { modelo: Modelo; automacao: AcoesAutom
             checked={ocultarAltas}
             onChange={(e) => definirOcultar((e.target as HTMLInputElement).checked)}
           />
-          até o nível do ativo
-          {modelo.nivelAtivo !== null ? ` (${numero(modelo.nivelAtivo)})` : ''}
+          só as liberadas
+          {modelo.nivelTreinador !== null ? ` (treinador nv ${numero(modelo.nivelTreinador)})` : ''}
         </label>
       </div>
       {ranking.multiplicadores.ativos.length ? (
@@ -216,9 +218,23 @@ function AbaHunts({ modelo, automacao }: { modelo: Modelo; automacao: AcoesAutom
           . Nas linhas reais, o XP/h usa os abates/h medidos com esses bônus.
         </p>
       ) : null}
-      {ocultarAltas && modelo.nivelAtivo === null ? (
+      {criterio === 'xp' && ranking.linhas.some((l) => l.xpCruH !== null) ? (
+        <p class="muted">
+          &quot;cru&quot; é a simulação do ativo sem nenhum bônus: sem VIP, boosts, guild, evento e
+          sem o efeito do dia sazonal, no seu ritmo calibrado. Serve para comparar hunts em qualquer
+          dia.
+        </p>
+      ) : null}
+      {criterio === 'xp' && modelo.farm && modelo.farm.pctXpShare > 0 ? (
+        <p class="dica">
+          XP Share ativo (+{numero(Math.round(modelo.farm.pctXpShare * 100))}%): &quot;time&quot; é
+          o XP do ativo somado ao que vai para os postos das casas e para o Exp. Share. A ordem
+          continua pelo XP do ativo.
+        </p>
+      ) : null}
+      {ocultarAltas && modelo.nivelTreinador === null ? (
         <p class="aviso">
-          O nível do pokémon ativo ainda não foi identificado; mostrando todas as hunts.
+          O nível do treinador ainda não foi identificado; mostrando todas as hunts.
         </p>
       ) : null}
       {ranking.linhas.some((l) => l.fonte === 'simulado') ? (
@@ -276,7 +292,13 @@ function AbaHunts({ modelo, automacao }: { modelo: Modelo; automacao: AcoesAutom
                   </span>
                 ) : null}
                 {l.diaSazonalDiferente ? (
-                  <span class="muted"> · medido em dia {l.diaSazonalDiferente.join('/')}</span>
+                  <span class="muted">
+                    {' '}
+                    · medido em dia{' '}
+                    {l.diaSazonalDiferente.map((t) => (
+                      <IconeTipo key={t} tipo={t} />
+                    ))}
+                  </span>
                 ) : null}
                 {l.simulacao ? (
                   <span class="muted">
@@ -294,10 +316,24 @@ function AbaHunts({ modelo, automacao }: { modelo: Modelo; automacao: AcoesAutom
                   {curto(valorDe(l))}
                   {criterio === 'lucro' && l.lucroH === null ? '*' : ''}
                 </Valor>
+
                 <Barra
                   fracao={valorDe(l) / maior}
                   nota={valorDe(l) < 0 ? 0 : notaPercentil(valorDe(l), valores)}
                 />
+                {criterio === 'xp' && (l.xpCruH !== null || l.xpTimeH > l.xpH) ? (
+                  <span class="muted sub-valor">
+                    {l.xpCruH !== null ? (
+                      <span title="Simulado sem VIP, boosts, guild, evento nem dia sazonal, no seu ritmo calibrado">
+                        cru {curto(l.xpCruH)}
+                      </span>
+                    ) : null}
+                    {l.xpCruH !== null && l.xpTimeH > l.xpH ? ' · ' : null}
+                    {l.xpTimeH > l.xpH ? (
+                      <span title="XP do ativo somado ao XP Share">time {curto(l.xpTimeH)}</span>
+                    ) : null}
+                  </span>
+                ) : null}
               </td>
               <td>
                 <SeloTipo c={l.tipo.classificacao} perigo={l.tipo.perigo} />
@@ -696,9 +732,16 @@ export function Painel({ app, acoes }: { app: Aplicacao; acoes: AcoesPainel }) {
                   </div>
                 ) : null}
                 {aba === 'sessao' ? (
-                  <AbaSessao sessao={modelo.sessao} sazonal={modelo.sazonal} />
+                  <AbaSessao sessao={modelo.sessao} sazonal={modelo.sazonal} farm={modelo.farm} />
                 ) : null}
                 {aba === 'hunts' ? <AbaHunts modelo={modelo} automacao={acoes.automacao} /> : null}
+                {aba === 'drops' ? (
+                  <AbaDrops
+                    app={app}
+                    automacao={acoes.automacao}
+                    huntAtual={modelo.sessao?.huntSlug ?? null}
+                  />
+                ) : null}
                 {aba === 'automacao' ? <AbaAutomacao acoes={acoes.automacao} /> : null}
                 {aba === 'time' ? <AbaTime app={app} modelo={modelo} /> : null}
                 {aba === 'progresso' ? <AbaProgresso modelo={modelo} /> : null}

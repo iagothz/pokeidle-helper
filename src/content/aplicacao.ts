@@ -1,6 +1,6 @@
 import type { EnvelopeValido } from '../bridge/receptor';
 import type { CatalogoEspecies, CatalogoItens } from '../domain/catalogo';
-import type { EstadoJogo } from '../domain/estadoJogo';
+import type { EstadoJogo, Jogador } from '../domain/estadoJogo';
 import type { Fases } from '../domain/medidorFases';
 import { RastreadorSessao, normalizarSessao, type Sessao } from '../domain/sessao';
 import type { Hunt, PokemonJogador } from '../domain/schemas';
@@ -28,6 +28,9 @@ import {
   type MudancaSazonal,
 } from '../analysis/diaSazonal';
 import { montarHistorico, type Historico } from '../analysis/historico';
+import { fatorXpTime, receptoresXp, type ReceptorXp } from '../analysis/xpShare';
+import { fatorBike } from '../analysis/bicicleta';
+import type { Raridade } from '../domain/casasBikes';
 import { previsaoDeNivel, type PrevisaoNivel } from '../analysis/metas';
 import {
   FAIXA_NEUTRA,
@@ -38,6 +41,16 @@ import {
   type Multiplicadores,
 } from '../analysis/multiplicadores';
 import { montarRanking, type ResultadoRanking } from '../analysis/ranking';
+import {
+  itensDoMapa,
+  mapaPorHunt,
+  melhorHuntParaItem,
+  tierEfetivo,
+  type EscolhaTier,
+  type LinhaMapaHunt,
+} from '../analysis/drops';
+import type { BossCatalogo, TierOutland } from '../domain/drops';
+import type { DestinoFarm } from './automacao/farmItem';
 import { agregar, taxasDe, type Precos, type Taxas } from '../analysis/taxas';
 import type { Config } from '../shared/config';
 import type { Logger } from '../shared/logger';
@@ -180,6 +193,31 @@ export interface ModeloProgresso {
   ritmoPokemon: RitmoXp;
   bonus: { agora: number; ativos: BonusAtivo[] };
   curvaNivel: CurvaDaHunt | null;
+  xpShare: ReceptorNoProgresso[];
+}
+
+export interface ReceptorNoProgresso {
+  receptor: ReceptorXp;
+  pokemon: PokemonJogador | null;
+  xpH: number;
+  previsao: PrevisaoNivel | null;
+}
+
+export interface ModeloDrops {
+  tier: TierOutland | null;
+  tiers: readonly TierOutland[];
+  nivelTreinador: number | null;
+  linhas: LinhaMapaHunt[];
+  bosses: readonly BossCatalogo[];
+  itens: { chave: string; nome: string }[];
+}
+
+export interface ModeloFarm {
+  bicicleta: Raridade | null;
+  fatorBike: number;
+  postos: number;
+  comItem: number;
+  pctXpShare: number;
 }
 
 export interface CurvaDaHunt {
@@ -214,8 +252,10 @@ export interface Modelo {
   sessao: ModeloSessao | null;
   ranking: ResultadoRanking | null;
   nivelAtivo: number | null;
+  nivelTreinador: number | null;
   avisos: string[];
   sazonal: ModeloSazonal | null;
+  farm: ModeloFarm | null;
   diagnostico: Diagnostico;
 }
 
@@ -334,6 +374,7 @@ export class Aplicacao {
   private registrarPokemonAtivo() {
     const p = this.d.estado.parametrosCombate;
     this.rastreador.registrarSazonal({ tipo: p.tipoSazonal, escudo: p.escudoSazonal });
+    this.rastreador.registrarBicicleta(this.d.estado.jogador()?.bicicleta ?? null);
     const pk = this.d.estado.pokemonAtivo();
     if (!pk) return;
     if (!this.ativosLogados.has(String(pk.id))) {
@@ -635,6 +676,16 @@ export class Aplicacao {
           }
         : null,
       travados: pokemonsTravados(jogador.pokemons, jogador, ritmos.treinador),
+      xpShare: receptoresXp(jogador).map((receptor) => {
+        const pokemon = jogador.pokemons.find((p) => String(p.id) === receptor.pokemonId) ?? null;
+        const ritmo = { ...ritmos.pokemon, xpHBase: ritmos.pokemon.xpHBase * receptor.pct };
+        return {
+          receptor,
+          pokemon,
+          xpH: xpPokemonH * receptor.pct,
+          previsao: pokemon ? previsaoDeNivel(pokemon, ritmo) : null,
+        };
+      }),
       ritmo,
       ritmoTreinador: ritmos.treinador,
       ritmoPokemon: ritmos.pokemon,
@@ -705,6 +756,13 @@ export class Aplicacao {
     this.analisesValidasAte = agora + (faixasDeBonus(entradaBonus)[0]?.horas ?? Infinity) * MS_HORA;
     const calibracao = this.simulacao.calibracao(sessoes);
     const simular = ativo ? this.simulacao.simuladorPara(ativo, calibracao?.ajustes) : null;
+    const simularCru = ativo
+      ? this.simulacao.simuladorPara(ativo, {
+          ...calibracao?.ajustes,
+          tipoSazonal: null,
+          escudoSazonal: false,
+        })
+      : null;
     this.cacheRanking = montarRanking({
       hunts: estado.hunts,
       sessoes,
@@ -716,9 +774,16 @@ export class Aplicacao {
       amostraMinimaMs: this.d.config.amostraMinimaMs,
       multiplicadores,
       ...(simular ? { simular } : {}),
+      ...(simularCru ? { simularCru } : {}),
       calibracao,
       ...(estado.parametrosCombate.tipoSazonal
         ? { tipoSazonal: estado.parametrosCombate.tipoSazonal }
+        : {}),
+      ...(jogador
+        ? {
+            fatorBikeAtual: this.simulacao.fatorBikeAtual(),
+            fatorXpTime: fatorXpTime(receptoresXp(jogador)),
+          }
         : {}),
     });
     const slug = this.rastreador.sessaoAtual?.huntSlug ?? jogador?.huntSlug ?? null;
@@ -866,8 +931,10 @@ export class Aplicacao {
       sessao,
       ranking: estado.recebeuWelcome ? this.cacheRanking : null,
       nivelAtivo: ativo?.level ?? null,
+      nivelTreinador: jogador?.level ?? null,
       avisos: [...this.avisos],
       sazonal: this.montarSazonal(ativo),
+      farm: jogador ? montarFarm(jogador) : null,
       diagnostico: {
         versao: this.d.versao,
         versaoJogo: this.versaoJogo,
@@ -887,6 +954,51 @@ export class Aplicacao {
           : null,
       },
     };
+  }
+
+  private rankingAtual(): ResultadoRanking | null {
+    if ((this.d.agora ?? Date.now)() >= this.analisesValidasAte) this.cacheRanking = null;
+    if (this.d.estado.recebeuWelcome && !this.cacheRanking) this.recalcularAnalises(this.precos());
+    return this.cacheRanking;
+  }
+
+  private itemPorNome(nome: string): { id: number; name: string } | undefined {
+    const doCatalogo = this.d.itens.porNome(nome);
+    if (doCatalogo) return doCatalogo;
+    const alvo = nome.trim().toLowerCase();
+    for (const i of this.d.estado.itensJogo.values()) if (i.name.toLowerCase() === alvo) return i;
+    return undefined;
+  }
+
+  drops(escolha: EscolhaTier): ModeloDrops {
+    const estado = this.d.estado;
+    const nivel = estado.jogador()?.level;
+    const { tiers, bosses } = estado.drops;
+    const tier = tierEfetivo(tiers, escolha, nivel);
+    const abates = new Map(
+      (this.rankingAtual()?.linhas ?? []).map((l) => [l.slug, l.abatesH] as const),
+    );
+    const linhas = mapaPorHunt(estado.hunts, abates, nivel, {
+      especies: this.d.especies,
+      itemPorNome: (n) => this.itemPorNome(n),
+      parametros: estado.drops,
+      tier,
+    });
+    return {
+      tier,
+      tiers,
+      nivelTreinador: nivel ?? null,
+      linhas,
+      bosses,
+      itens: itensDoMapa(linhas, bosses),
+    };
+  }
+
+  destinoFarm(item: string, escolha: EscolhaTier): DestinoFarm | null {
+    const m = this.drops(escolha);
+    const melhor = melhorHuntParaItem(item, m.linhas);
+    if (!melhor) return null;
+    return { slug: melhor.linha.slug, tier: melhor.linha.outland ? (m.tier?.tier ?? null) : null };
   }
 
   historico(filtroSlug?: string, limite?: number): Historico {
@@ -950,4 +1062,15 @@ export class Aplicacao {
       }
     }
   }
+}
+
+function montarFarm(j: Jogador): ModeloFarm {
+  const receptores = receptoresXp(j);
+  return {
+    bicicleta: j.bicicleta,
+    fatorBike: fatorBike(j.bicicleta),
+    postos: receptores.filter((r) => r.fonte === 'casa').length,
+    comItem: receptores.filter((r) => r.fonte === 'item').length,
+    pctXpShare: fatorXpTime(receptores) - 1,
+  };
 }

@@ -212,6 +212,7 @@ async function iniciar() {
         return mapa.get(nome.toLowerCase());
       };
     })(),
+    destinoFarm: (item) => app.destinoFarm(item, automacaoAtual.outlandTier),
     dom: document,
     log: log.filho('automacao'),
   });
