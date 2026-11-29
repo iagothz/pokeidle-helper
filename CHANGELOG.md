@@ -5,6 +5,8 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Não lançado]
 
+## [0.19.0] - 2026-11-28
+
 ### Conferido
 
 - Jogo na versão 1.496.0: o `app.js` mudou só no PvP e num aviso de Twitch/Kick, e os módulos `shared/` que o helper usa estão iguais, exceto `golpes-planilhas.mjs`. Nesse arquivo o formato continua o mesmo (1.129 espécies, 12.098 golpes) e só mudaram os golpes de 28 espécies; o helper já baixa a tabela do jogo ao carregar. `VERSAO_JOGO_VALIDADA` passa para 1.496.0.
@@ -28,11 +30,11 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 - O bônus de XP dos eventos do jogo (por exemplo "EVENTO! +10% XP") era ignorado: só o +% de farm entrava. Agora entra em todas as estimativas de XP (ranking, Progresso, metas) até o evento terminar e aparece na lista de bônus ativos.
 
+## [0.18.0] - 2026-11-28
+
 ### Alterado
 
 - O aviso de versão do jogo diferente da conferida saiu do topo do painel e fica só em **Opções → Versão do jogo**. O registro no log continua.
-
-## [0.18.0] - 2026-11-28
 
 ### Adicionado
 
