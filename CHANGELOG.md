@@ -5,6 +5,8 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Não lançado]
 
+## [0.20.2] - 2026-11-28
+
 ### Corrigido
 
 - A rotação trocava de hunt só pelo desempate de lucro, mesmo com a atual entre as melhores: saiu da Spinarak (35,9 mi/h medidos) para a Pineco, cuja estimativa (35,3 mi) vinha de sessões antigas e na prática rendeu 32,6 mi/h. Agora, se a hunt atual está no empate (até a margem), ela fica; e hunts com confiança baixa só viram destino se não houver alternativa medida, exceto quando o nível acabou de liberar uma hunt nova.
