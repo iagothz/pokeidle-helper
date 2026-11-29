@@ -357,6 +357,26 @@ describe('rotação de hunts', () => {
     ).toBe('b');
   });
 
+  it('no empate, fica na hunt atual em vez de trocar só pelo desempate', () => {
+    const empate: CandidataRotacao[] = [
+      { slug: 'spinarak', nivel: 1, lucroH: 830, xpH: 35.9, goldH: 900, confianca: 'alta' },
+      { slug: 'pineco', nivel: 1, lucroH: 1100, xpH: 35.3, goldH: 1200, confianca: 'alta' },
+    ];
+    expect(escolherHunt(empate, 10, 'xp', 0.05)?.slug).toBe('pineco');
+    expect(escolherHunt(empate, 10, 'xp', 0.05, 'spinarak')?.slug).toBe('spinarak');
+    expect(escolherHunt(empate, 10, 'xp', 0.05, 'outra')?.slug).toBe('pineco');
+  });
+
+  it('evita destino com confiança baixa quando há alternativa medida', () => {
+    const lista: CandidataRotacao[] = [
+      { slug: 'medida', nivel: 1, lucroH: 100, xpH: 100, goldH: 100, confianca: 'media' },
+      { slug: 'chute', nivel: 1, lucroH: 100, xpH: 120, goldH: 100, confianca: 'baixa' },
+    ];
+    expect(escolherHunt(lista, 10, 'xp', 0.05)?.slug).toBe('medida');
+    expect(escolherHunt([lista[1]!], 10, 'xp', 0.05)?.slug).toBe('chute');
+    expect(escolherHunt(lista, 10, 'xp', 0.05, null, true)?.slug).toBe('chute');
+  });
+
   describe('reavaliação periódica', () => {
     const MIN = 60_000;
     const candidatas: CandidataRotacao[] = [

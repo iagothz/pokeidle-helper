@@ -611,7 +611,7 @@ describe('painel', () => {
       [...ui.raiz.querySelectorAll('tbody td:first-child')].map((td) => td.textContent ?? '');
     expect(nomes().some((n) => n.includes('Geodude'))).toBe(true);
     expect(ui.raiz.querySelector('.card-rec')?.textContent).toMatch(
-      /Você já está na melhor hunt|Vá para|Não vale trocar/,
+      /Você já está na melhor hunt|Vá para|Você está numa das melhores hunts/,
     );
     expect(nomes().find((n) => n.includes('Bellsprout'))).toMatch(/medidos/);
     const base = ui.raiz.querySelector('select[aria-label="Base do ranking"]') as HTMLSelectElement;

@@ -7,6 +7,7 @@ export interface CandidataRotacao {
   lucroH: number | null;
   xpH: number;
   goldH: number;
+  confianca?: 'alta' | 'media' | 'baixa';
 }
 
 export interface OpcoesRotacao {
@@ -44,13 +45,20 @@ export function escolherHunt(
   nivelTreinador: number,
   criterio: CriterioRotacao,
   margem = 0,
+  atual: string | null = null,
+  aceitarBaixa = false,
 ): CandidataRotacao | null {
   const liberadas = candidatas.filter((c) => c.nivel <= nivelTreinador);
-  const topo = maiorPor(liberadas, criterio);
+  const confiaveis = aceitarBaixa
+    ? liberadas
+    : liberadas.filter((c) => c.confianca !== 'baixa' || c.slug === atual);
+  const base = confiaveis.length ? confiaveis : liberadas;
+  const topo = maiorPor(base, criterio);
   if (!topo) return null;
   const corte = criterio === 'nivel' ? valor(topo, criterio) : valor(topo, criterio) * (1 - margem);
-  const empatadas = liberadas.filter((c) => valor(c, criterio) >= corte);
-  return maiorPor(empatadas, DESEMPATE[criterio]);
+  const empatadas = base.filter((c) => valor(c, criterio) >= corte);
+  const ficar = empatadas.find((c) => c.slug === atual);
+  return ficar ?? maiorPor(empatadas, DESEMPATE[criterio]);
 }
 
 export class Rotacao {
@@ -89,7 +97,14 @@ export class Rotacao {
     const venceu = intervalo > 0 && agora - this.desde >= intervalo;
     if (!liberouNova && !venceu) return null;
     this.desde = agora;
-    const destino = escolherHunt(candidatas, nivel, this.o.criterio(), this.o.margem?.() ?? 0);
+    const destino = escolherHunt(
+      candidatas,
+      nivel,
+      this.o.criterio(),
+      this.o.margem?.() ?? 0,
+      j.huntSlug,
+      liberouNova,
+    );
     if (!destino || destino.slug === j.huntSlug) return null;
     this.ctx.log.info(liberouNova ? 'Rotação: hunt nova liberada' : 'Rotação: reavaliação', {
       nivel,

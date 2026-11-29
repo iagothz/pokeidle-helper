@@ -207,8 +207,16 @@ async function iniciar() {
     },
     candidatasRotacao: () =>
       (app.modelo().ranking?.linhas ?? []).map((l) => {
-        const v = estimar(l).valores;
-        return { slug: l.slug, nivel: l.nivel, xpH: v.xpH, goldH: v.goldH, lucroH: v.lucroH };
+        const e = estimar(l);
+        const v = e.valores;
+        return {
+          slug: l.slug,
+          nivel: l.nivel,
+          xpH: v.xpH,
+          goldH: v.goldH,
+          lucroH: v.lucroH,
+          confianca: e.confianca,
+        };
       }),
     especiePorNome: (() => {
       let mapa: Map<string, number> | null = null;

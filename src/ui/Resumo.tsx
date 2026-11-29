@@ -121,13 +121,14 @@ export function CardRecomendacao({
       </div>
     );
   const r = recomendacao;
-  const v = r.estimativa.valores;
+  const empate = !r.vale && !r.jaEsta && r.atual !== null && r.estimativaAtual !== null;
+  const v = empate && r.estimativaAtual ? r.estimativaAtual.valores : r.estimativa.valores;
   const principal = criterio === 'xp' ? v.xpH : (v.lucroH ?? v.goldH);
   const titulo = r.jaEsta
     ? `Você já está na melhor hunt: ${r.melhor.nome}`
     : r.vale
       ? `Vá para ${r.melhor.nome}`
-      : `Não vale trocar: ${r.melhor.nome} rende só ${textoGanho(r.ganho)}`;
+      : `Você está numa das melhores hunts: empate com ${r.melhor.nome} (${textoGanho(r.ganho)})`;
   return (
     <div class={`card-rec ${r.vale ? 'trocar' : 'ficar'}`}>
       <div class="card-rec-topo">
