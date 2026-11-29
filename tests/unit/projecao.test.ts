@@ -80,12 +80,43 @@ describe('projeção', () => {
       tipoSazonal: null,
       reconstruida,
     });
-    const r = agregarProjecoes([
-      { msAtivo: HORA, projecao: p(600) },
-      { msAtivo: 3 * HORA, projecao: p(1000, true) },
-    ])!;
+    const r = agregarProjecoes(
+      [
+        { msAtivo: HORA, fim: 0, projecao: p(600) },
+        { msAtivo: 3 * HORA, fim: 0, projecao: p(1000, true) },
+      ],
+      0,
+    )!;
     expect(r.abatesH).toBeCloseTo(900, 6);
     expect(r).toMatchObject({ sessoes: 2, msAtivo: 4 * HORA, reconstruidas: 1 });
-    expect(agregarProjecoes([])).toBeNull();
+    expect(r.msEfetivo).toBeCloseTo(4 * HORA, 6);
+    expect(agregarProjecoes([], 0)).toBeNull();
+  });
+
+  it('sessões antigas perdem peso pela idade (meia-vida de 6h)', () => {
+    const p = (abatesHAgora: number) => ({
+      abatesHMedido: 0,
+      abatesHAgora,
+      razao: 1,
+      nivelEpoca: null,
+      nivelAgora: null,
+      tipoSazonal: null,
+      reconstruida: false,
+    });
+    const agora = 48 * HORA;
+    const r = agregarProjecoes(
+      [
+        { msAtivo: 9 * HORA, fim: agora - 36 * HORA, projecao: p(1100) },
+        { msAtivo: HORA / 4, fim: agora, projecao: p(950) },
+      ],
+      agora,
+    )!;
+    const pesoAntiga = 9 * HORA * 0.5 ** 6;
+    expect(r.msEfetivo).toBeCloseTo(pesoAntiga + HORA / 4, 3);
+    expect(r.abatesH).toBeCloseTo((1100 * pesoAntiga + 950 * (HORA / 4)) / r.msEfetivo, 6);
+    expect(r.abatesH).toBeLessThan(1010);
+    const antigas = agregarProjecoes([{ msAtivo: HORA, fim: 0, projecao: p(700) }], 1e15)!;
+    expect(antigas).toMatchObject({ abatesH: 700, msEfetivo: 0 });
+    expect(r.msAtivo).toBeCloseTo(9.25 * HORA, 6);
   });
 });

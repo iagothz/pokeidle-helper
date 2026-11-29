@@ -5,6 +5,11 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Não lançado]
 
+### Corrigido
+
+- A estimativa de uma hunt era dominada por sessões longas e antigas: 8h48 de Sunkern num dia FIRE, com o pokémon mais fraco, pesavam mais que as sessões de hoje e inflavam a recomendação em uns 12%. Agora, dentro da projeção, cada sessão pesa `tempo × ½^(idade ÷ 6h)`, então as sessões recentes mandam. O tempo medido total continua decidindo quanto a projeção pesa contra a simulação, porque mesmo uma sessão antiga mostra o quanto a simulação erra naquela hunt.
+- O lucro simulado usava o consumo médio das outras hunts: a Scizor nv 470 aparecia com +510 mil/h quando o real era −319 mil/h (126 Hyper Potions em 7 min). Agora, se a hunt tem sessões medidas, o custo de consumíveis por abate vem dela.
+
 ## [0.20.0] - 2026-11-28
 
 O helper passa a dizer onde farmar, em vez de deixar a decisão com você.

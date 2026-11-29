@@ -547,6 +547,41 @@ describe('ranking de hunts', () => {
     expect(semPreferir.abatesH).toBeCloseTo(300, 6);
   });
 
+  it('na simulação, o lucro usa o consumo medido na própria hunt quando existe', () => {
+    const simular = (_h: Hunt) => ({
+      abatesH: 200,
+      tAbateMedioS: 18,
+      acoesPorAbateMedio: 2,
+      segundosParaDesmaiar: null,
+      porEspecie: [],
+    });
+    const cara: Sessao = {
+      ...sessaoReal('geodude', 3_600_000, 100),
+      pocoes: { '11': 200 },
+    };
+    const entrada = {
+      hunts,
+      sessoes: [sessaoReal('bellsprout', 3_600_000, 300), cara],
+      catalogo: especies,
+      tabela,
+      ativo: charmander,
+      time: [charmander],
+      precos,
+      amostraMinimaMs: 900_000,
+      simular,
+      calibracao: { fator: 1, sessoes: 1 },
+    };
+    const medida = montarRanking(entrada).linhas.find((l) => l.slug === 'geodude')!;
+    const custoPorAbate = medida.custoH! / medida.abatesH;
+    const g = montarRanking({ ...entrada, preferirSimulacao: true }).linhas.find(
+      (l) => l.slug === 'geodude',
+    )!;
+    expect(g.fonte).toBe('simulado');
+    expect(g.custoH).toBeCloseTo(custoPorAbate * 200, 6);
+    expect(g.lucroH).toBeCloseTo(g.goldH - custoPorAbate * 200, 6);
+    expect(g.cru.lucroH).toBeCloseTo(g.cru.goldH - custoPorAbate * 200, 6);
+  });
+
   it('desempata pela fonte e pelo nível', () => {
     const r = montarRanking({
       hunts: [bellsprout, { ...bellsprout, slug: 'b2', nivel: 1 }],

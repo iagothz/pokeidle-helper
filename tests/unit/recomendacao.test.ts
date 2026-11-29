@@ -37,6 +37,7 @@ function linha(
 const projecao = (xp: number, msAtivo: number) => ({
   sessoes: 3,
   msAtivo,
+  msEfetivo: msAtivo,
   reconstruidas: 0,
   abatesH: 1000,
   comBonus: v(xp),
@@ -56,6 +57,11 @@ describe('estimativa combinada', () => {
     expect(e.valores.xpH).toBeCloseTo(105, 10);
     expect(e.confianca).toBe('alta');
     expect(e.divergencia).toBeCloseTo(10 / 110, 10);
+  });
+
+  it('o peso contra a simulação usa todo o tempo medido, mesmo antigo', () => {
+    const p = { ...projecao(110, 2 * HORA), msEfetivo: 0 };
+    expect(estimar(linha('a', 1, 100, { projecao: p })).pesoProjecao).toBeCloseTo(0.5, 10);
   });
 
   it('confiança cai com pouca amostra ou fontes discordando', () => {

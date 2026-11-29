@@ -62,6 +62,7 @@ export interface Medido {
 export interface ProjecaoLinha {
   sessoes: number;
   msAtivo: number;
+  msEfetivo: number;
   reconstruidas: number;
   abatesH: number;
   comBonus: ValoresHunt;
@@ -249,6 +250,7 @@ export function montarRanking(e: EntradaRanking): ResultadoRanking {
       ? {
           sessoes: proj.sessoes,
           msAtivo: proj.msAtivo,
+          msEfetivo: proj.msEfetivo,
           reconstruidas: proj.reconstruidas,
           abatesH: proj.abatesH,
           comBonus: valores(proj.abatesH, media, mult.xpPokemon),
@@ -284,7 +286,7 @@ export function montarRanking(e: EntradaRanking): ResultadoRanking {
     }
     const ajuste = e.calibracao?.fator ?? 1;
     const abatesH = sim ? sim.abatesH * ajuste : abatesPorHoraTeorico(hunt) * (fator ?? 1);
-    const custoH = custoPorAbate !== null ? custoPorAbate * abatesH : null;
+    const custoH = custoPorAbateHunt !== null ? custoPorAbateHunt * abatesH : null;
     const goldH = media.gold * abatesH;
     const simCru = e.simularCru?.(hunt) ?? null;
     const abatesCru = simCru ? simCru.abatesH * ajuste : abatesH;
@@ -300,7 +302,7 @@ export function montarRanking(e: EntradaRanking): ResultadoRanking {
         xpH: mediaCru.xp * abatesCru,
         xpTimeH: mediaCru.xp * abatesCru * fatorTime,
         goldH: goldCru,
-        lucroH: custoPorAbate !== null ? goldCru - custoPorAbate * abatesCru : null,
+        lucroH: custoPorAbateHunt !== null ? goldCru - custoPorAbateHunt * abatesCru : null,
       },
       goldH,
       custoH,

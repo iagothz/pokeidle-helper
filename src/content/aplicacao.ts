@@ -844,18 +844,18 @@ export class Aplicacao {
     calibracao: Calibracao | null,
   ): Map<string, ProjecaoHunt> {
     this.cacheProjecoes = new Map();
-    const porHunt = new Map<string, { msAtivo: number; projecao: ProjecaoSessao }[]>();
+    const porHunt = new Map<string, { msAtivo: number; fim: number; projecao: ProjecaoSessao }[]>();
     for (const s of sessoes) {
       const projecao = this.simulacao.projetar(s, calibracao);
       if (!projecao) continue;
       this.cacheProjecoes.set(s.id, projecao);
       const lista = porHunt.get(s.huntSlug) ?? [];
-      lista.push({ msAtivo: s.msAtivo, projecao });
+      lista.push({ msAtivo: s.msAtivo, fim: s.fim, projecao });
       porHunt.set(s.huntSlug, lista);
     }
     const saida = new Map<string, ProjecaoHunt>();
     for (const [slug, lista] of porHunt) {
-      const p = agregarProjecoes(lista);
+      const p = agregarProjecoes(lista, (this.d.agora ?? Date.now)());
       if (p) saida.set(slug, p);
     }
     return saida;

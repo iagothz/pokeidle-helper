@@ -17,6 +17,7 @@ export interface ProjecaoHunt {
   abatesH: number;
   sessoes: number;
   msAtivo: number;
+  msEfetivo: number;
   reconstruidas: number;
 }
 
@@ -89,17 +90,30 @@ export function projetarSessao(
   };
 }
 
+export const MEIA_VIDA_SESSAO_MS = 6 * MS_HORA;
+
+export function pesoPorIdade(fim: number, agora: number): number {
+  const idade = Math.max(0, agora - fim);
+  return 0.5 ** (idade / MEIA_VIDA_SESSAO_MS);
+}
+
 export function agregarProjecoes(
-  amostras: readonly { msAtivo: number; projecao: ProjecaoSessao }[],
+  amostras: readonly { msAtivo: number; fim: number; projecao: ProjecaoSessao }[],
+  agora: number,
 ): ProjecaoHunt | null {
   const validas = amostras.filter((a) => a.msAtivo > 0);
   const ms = validas.reduce((t, a) => t + a.msAtivo, 0);
   if (ms <= 0) return null;
-  const abates = validas.reduce((t, a) => t + (a.projecao.abatesHAgora * a.msAtivo) / MS_HORA, 0);
+  const pesos = validas.map((a) => a.msAtivo * pesoPorIdade(a.fim, agora));
+  const msEfetivo = pesos.reduce((t, p) => t + p, 0);
+  const usados = msEfetivo > 0 ? pesos : validas.map((a) => a.msAtivo);
+  const total = msEfetivo > 0 ? msEfetivo : ms;
+  const soma = validas.reduce((t, a, i) => t + a.projecao.abatesHAgora * (usados[i] ?? 0), 0);
   return {
-    abatesH: (abates / ms) * MS_HORA,
+    abatesH: soma / total,
     sessoes: validas.length,
     msAtivo: ms,
+    msEfetivo,
     reconstruidas: validas.filter((a) => a.projecao.reconstruida).length,
   };
 }
