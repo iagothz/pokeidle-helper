@@ -382,7 +382,31 @@ describe('Aplicacao: troca do dia sazonal', () => {
       ativoDoTipo: false,
       mudanca: { de: 'FIRE', para: 'STEEL', desde: FIM - DIA },
       efeitoAtivo: 'perdeu',
+      doTipo: null,
     });
+  });
+
+  it('aponta o pokémon do time que é do tipo do dia e a melhor hunt dele', async () => {
+    const app = criarApp();
+    await app.carregarHistorico();
+    app.receber(
+      env(
+        {
+          ...welcome,
+          estado: {
+            ...welcome.estado,
+            level: 20,
+            diaSazonal: { tipo: 'WATER', fim: 10 * 86_400_000 },
+          },
+        },
+        0,
+      ),
+    );
+    const doTipo = app.modelo().sazonal!.doTipo!;
+    expect(doTipo.pokemon.id).toBe(2);
+    expect(doTipo.xpH).toBeGreaterThan(0);
+    expect(doTipo.huntNome).toBeTruthy();
+    expect(doTipo.ativoXpH).toBeGreaterThan(0);
   });
 
   it('sem dia sazonal conhecido não há resumo', async () => {
@@ -474,6 +498,39 @@ describe('Aplicacao: mapa de drops', () => {
     expect(app.destinoFarm('70013', 'maximo')).toEqual({ slug: 'outland-1', tier: 102 });
     expect(app.destinoFarm('70013', 140)).toBeNull();
     expect(app.destinoFarm('nada', 'maximo')).toBeNull();
+  });
+});
+
+describe('Aplicacao: projeção do histórico', () => {
+  it('projeta a sessão antiga para o nível de hoje no ranking e no histórico', async () => {
+    const antiga: Sessao = {
+      ...novaSessao('bellsprout', 'Bellsprout', 0),
+      aberta: false,
+      msAtivo: 3_600_000,
+      abates: 300,
+      xpPokemon: 2400,
+      pokemon: { id: '1', speciesId: 4, level: 3 },
+      sazonal: { tipo: null, escudo: false },
+    };
+    const app = criarApp([antiga]);
+    await app.carregarHistorico();
+    app.receber({
+      origem: 'pokeidle-helper' as const,
+      v: 1 as const,
+      tipo: 'mensagem' as const,
+      recebidoEm: 0,
+      dados: welcome,
+    });
+    const linha = app.modelo().ranking!.linhas.find((l) => l.slug === 'bellsprout')!;
+    expect(linha.projecao).toMatchObject({ sessoes: 1, reconstruidas: 1 });
+    expect(linha.projecao!.abatesH).toBeGreaterThan(0);
+    const h = app.historico();
+    expect(h.linhas[0]!.projecao).toMatchObject({
+      nivelEpoca: 3,
+      nivelAgora: 5,
+      reconstruida: true,
+    });
+    expect(h.linhas[0]!.projecao!.xpCruH).toBeGreaterThan(0);
   });
 });
 

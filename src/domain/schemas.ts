@@ -209,6 +209,8 @@ export const esquemaBonusJogador = z.object({
 
 export const esquemaEvento = z.object({
   farmPct: z.coerce.number().catch(0),
+  xpTreinadorPct: z.coerce.number().catch(0),
+  xpPokemonPct: z.coerce.number().catch(0),
   terminaEm: z.coerce.number().catch(0),
 });
 

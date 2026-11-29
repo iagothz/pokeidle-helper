@@ -208,7 +208,7 @@ describe('EstadoJogo', () => {
         loja: { vipAte: 500, boosts: { xp: 400, loot: 'x' } },
         guildBonusPct: '12',
         guild: { boostAte: 300 },
-        evento: { farmPct: 20, terminaEm: 1000 },
+        evento: { farmPct: 20, xpTreinadorPct: 10, xpPokemonPct: 10, terminaEm: 1000 },
       },
     });
     expect(estado.bonus(100)).toEqual({
@@ -217,6 +217,7 @@ describe('EstadoJogo', () => {
       guildBonusPct: 12,
       guildBoostAte: 300,
       farmEventoPct: 20,
+      evento: { xpTreinadorPct: 10, xpPokemonPct: 10, ate: 1000 },
     });
     expect(estado.bonus(2000).farmEventoPct).toBe(0);
     const vazio = new EstadoJogo(log);

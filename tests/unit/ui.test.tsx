@@ -272,13 +272,13 @@ describe('painel', () => {
     );
     expect(raiz.textContent).toMatch(/Golpes da espécie do ativos*2/);
     expect(raiz.textContent).toMatch(/Versão do jogo\s*desconhecida/);
-    app.definirVersaoJogo('1.492.0');
+    app.definirVersaoJogo('1.496.0');
     await esperar();
-    expect(raiz.textContent).toMatch(/Versão do jogo\s*1\.492\.0/);
+    expect(raiz.textContent).toMatch(/Versão do jogo\s*1\.496\.0/);
     expect(raiz.textContent).not.toContain('o jogo foi atualizado');
     app.definirVersaoJogo('9.9.9');
     await esperar();
-    expect(raiz.textContent).toContain('o jogo foi atualizado; o helper foi conferido na 1.492.0');
+    expect(raiz.textContent).toContain('o jogo foi atualizado; o helper foi conferido na 1.496.0');
     expect(raiz.querySelector('.aviso')).toBeNull();
   });
 
@@ -504,8 +504,8 @@ describe('painel', () => {
     clicar(ui.raiz, 'XP/h');
     await esperar(10);
     expect(texto()).toContain('XP Share ativo (+100%)');
-    expect(texto()).toMatch(/cru [\d,]+/);
-    expect(texto()).toContain(' · time');
+    expect(texto()).toContain('Valores crus');
+    expect(texto()).toMatch(/time [\d,]+/);
   });
 
   it('aba Drops: onde cai, tier da Outland, farmar item e visão por hunt', async () => {
@@ -563,6 +563,59 @@ describe('painel', () => {
     select('Hunt').dispatchEvent(new Event('change', { bubbles: true }));
     await esperar(10);
     expect(texto()).toContain('Bronze Boss Token');
+  });
+
+  it('no dia do tipo de um pokémon do time, sugere a melhor hunt dele e abre a aba Time', async () => {
+    const app = criarApp();
+    const ui = montarInterface(document, app, acoesFalsas());
+    desmontar = ui.desmontar;
+    clicar(ui.raiz, 'PH');
+    await esperar(10);
+    app.receber(
+      env(
+        {
+          ...welcome,
+          estado: {
+            ...welcome.estado,
+            level: 20,
+            diaSazonal: { tipo: 'WATER', fim: Date.now() + 3_600_000 },
+          },
+        },
+        0,
+      ),
+    );
+    await esperar();
+    expect(ui.raiz.textContent).toMatch(
+      /Hoje é dia\s*WATER: o seu Squirtle \(nv 8\) causa dano ×2/,
+    );
+    clicar(ui.raiz, 'Ver na aba Time');
+    await esperar(10);
+    const escolha = ui.raiz.querySelector('select[aria-label="Pokémon"]') as HTMLSelectElement;
+    expect(escolha.value).toBe('2');
+  });
+
+  it('aba Hunts: seletor de base filtra as hunts com medido e mostra as outras referências', async () => {
+    const app = criarApp();
+    const ui = montarInterface(document, app, acoesFalsas());
+    desmontar = ui.desmontar;
+    clicar(ui.raiz, 'PH');
+    await esperar(10);
+    app.receber(env(welcome, 0));
+    for (const b of batalhas) app.receber(env({ t: 'batalha', ev: b.ev }, b.em));
+    app.checkpoint();
+    await esperar();
+    clicar(ui.raiz, 'Hunts');
+    await esperar(10);
+    const nomes = () =>
+      [...ui.raiz.querySelectorAll('tbody td:first-child')].map((td) => td.textContent ?? '');
+    expect(nomes().some((n) => n.includes('Geodude'))).toBe(true);
+    expect(nomes().find((n) => n.includes('Bellsprout'))).toMatch(/medido:/);
+    const base = ui.raiz.querySelector('select[aria-label="Base do ranking"]') as HTMLSelectElement;
+    base.value = 'medido';
+    base.dispatchEvent(new Event('change', { bubbles: true }));
+    await esperar(10);
+    expect(nomes().some((n) => n.includes('Geodude'))).toBe(false);
+    expect(nomes().find((n) => n.includes('Bellsprout'))).toMatch(/simulado:.*medidos/);
   });
 
   it('mostra onde vai o tempo: luta, deslocamento e espera de onda', async () => {
@@ -884,9 +937,13 @@ describe('painel', () => {
     await esperar();
     clicar(ui.raiz, 'Hunts');
     await esperar(10);
-    expect(ui.raiz.textContent).toContain(
-      'Estimativas com bônus ativos: VIP ×1,5 · boost loot ×1,5',
-    );
+    expect(ui.raiz.textContent).toContain('Valores crus: sem VIP, boosts, guild e eventos');
+    const caixaBonus = [...ui.raiz.querySelectorAll('label')]
+      .find((l) => l.textContent?.includes('simular com bônus ativos atualmente'))!
+      .querySelector('input') as HTMLInputElement;
+    caixaBonus.click();
+    await esperar(10);
+    expect(ui.raiz.textContent).toContain('Com os bônus de agora: VIP ×1,5 · boost loot ×1,5');
     clicar(ui.raiz, 'Progresso');
     await esperar(10);
     expect(ui.raiz.textContent).toMatch(

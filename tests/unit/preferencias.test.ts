@@ -31,6 +31,8 @@ describe('lerPreferencias', () => {
     const filtros = {
       huntsCriterio: 'xp',
       huntsAteNivelAtivo: true,
+      huntsComBonus: true,
+      huntsBase: 'projecao',
       timePokemon: '42',
       timeCriterio: 'gold',
       historicoHunt: 'sunkern',

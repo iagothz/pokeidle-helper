@@ -294,6 +294,32 @@ function PainelTempo({ sessao }: { sessao: ModeloSessao }) {
   );
 }
 
+function DicaDoTipo({
+  sazonal,
+  aoVerNoTime,
+}: {
+  sazonal: ModeloSazonal;
+  aoVerNoTime?: ((id: string) => void) | undefined;
+}) {
+  const d = sazonal.doTipo;
+  if (!d) return null;
+  const nome = d.pokemon.nome ?? d.pokemon.nick ?? `Pokémon ${d.pokemon.id}`;
+  return (
+    <p class="dica">
+      Hoje é dia <IconeTipo tipo={sazonal.tipo} /> {sazonal.tipo}: o seu {nome}
+      {d.pokemon.level !== undefined ? ` (nv ${numero(d.pokemon.level)})` : ''} causa dano ×2 e
+      recebe ¼ do dano. Melhor hunt para ele: {d.huntNome}, com {curto(d.xpH)} XP/h
+      {d.ativoXpH !== null
+        ? ` (seu ativo faz ${curto(d.ativoXpH)} na melhor hunt dele${d.ativoHuntNome ? `, ${d.ativoHuntNome}` : ''})`
+        : ''}
+      .{' '}
+      {aoVerNoTime ? (
+        <button onClick={() => aoVerNoTime(String(d.pokemon.id))}>Ver na aba Time</button>
+      ) : null}
+    </p>
+  );
+}
+
 function LinhaSazonal({ sazonal }: { sazonal: ModeloSazonal | null }) {
   if (!sazonal) return null;
   const restante = sazonal.fim !== null ? sazonal.fim - Date.now() : null;
@@ -329,15 +355,19 @@ export function AbaSessao({
   sessao,
   sazonal = null,
   farm = null,
+  aoVerNoTime,
 }: {
   sessao: ModeloSessao | null;
   sazonal?: ModeloSazonal | null;
   farm?: ModeloFarm | null;
+  aoVerNoTime?: (id: string) => void;
 }) {
+  const dica = sazonal ? <DicaDoTipo sazonal={sazonal} aoVerNoTime={aoVerNoTime} /> : null;
   if (!sessao)
     return (
       <>
         <LinhaSazonal sazonal={sazonal} />
+        {dica}
         <LinhaFarm farm={farm} />
         <p class="muted">Nenhuma hunt ativa. Entre numa hunt para começar a medir.</p>
       </>
@@ -352,6 +382,7 @@ export function AbaSessao({
         </span>
       </p>
       <LinhaSazonal sazonal={sazonal} />
+      {dica}
       <LinhaFarm farm={farm} />
       <Alertas sessao={sessao} nomeAtivo={nomeAtivo} />
       <Placar sessao={sessao} />

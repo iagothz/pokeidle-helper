@@ -5,6 +5,29 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Não lançado]
 
+### Conferido
+
+- Jogo na versão 1.496.0: o `app.js` mudou só no PvP e num aviso de Twitch/Kick, e os módulos `shared/` que o helper usa estão iguais, exceto `golpes-planilhas.mjs`. Nesse arquivo o formato continua o mesmo (1.129 espécies, 12.098 golpes) e só mudaram os golpes de 28 espécies; o helper já baixa a tabela do jogo ao carregar. `VERSAO_JOGO_VALIDADA` passa para 1.496.0.
+
+### Adicionado
+
+- **Projeção do histórico:** para cada sessão medida, estima o que ela renderia hoje: `medido × simulação(pokémon de hoje, dia de hoje) ÷ simulação(pokémon da época, dia da época)`. O medido carrega o seu ritmo real (andar, ondas, poções) e a razão desconta o quanto você ficou mais forte ou o bônus do dia que tinha. Fica num cálculo à parte, sem mexer na simulação nem na calibração.
+  - Cada sessão passa a gravar a ficha de combate do pokémon (stats, IVs, qualidade, refino, HP, TMs). Sessões antigas usam a ficha reconstruída a partir do pokémon de hoje no nível da época, com o refino e os TMs de hoje (marcadas como "reconstruída").
+  - Histórico: cada sessão mostra "hoje ~X (nv 207 → 468)" em XP cru.
+  - Hunts: seletor **Base** com "Simulação de agora", "Medido (histórico)" e "Projeção do histórico". As outras referências aparecem embaixo de cada hunt.
+- No dia sazonal de um tipo que algum pokémon seu tem (time ou coleção, liberado pelo nível do treinador), a aba Sessão avisa que ele causa dano ×2 e recebe ¼ do dano, mostra a melhor hunt dele hoje com o XP/h e compara com a melhor do seu ativo. O botão "Ver na aba Time" abre a simulação dele.
+
+### Alterado
+
+- A aba Hunts usa a **simulação de agora** em todas as hunts, inclusive nas que você já caçou: nível e força atuais do ativo, dia sazonal e Shield do Novato. O que você mediu aparece embaixo como referência ("medido: X em 2h 10min") e continua calibrando o simulador, já que cada sessão é simulada no nível e no dia em que foi caçada. Assim, sessões de quando você era mais fraco ou tinha o bônus do dia não distorcem a comparação de agora. A rotação automática segue essa mesma ordem.
+- A aba Hunts mostra valores **crus** por padrão: sem VIP, boosts, guild e eventos, e sem o efeito do dia sazonal nas hunts simuladas, para que os bônus não distorçam a comparação entre hunts. A caixa **"simular com bônus ativos atualmente"** aplica os bônus de agora. A rotação automática continua usando os bônus de agora.
+- Cada sessão grava os bônus ativos (multiplicadores de XP, bônus de loot e a lista de bônus) e se divide quando eles mudam, como já fazia com o dia sazonal e a bike. Nas linhas reais, o XP cru é o XP medido dividido pelos bônus da sessão, então entra o que o jogo paga de verdade por abate. Sessões antigas, sem bônus gravados, usam a fórmula do XP base.
+- O Histórico mostra os bônus de cada sessão, o XP cru e o ícone do dia sazonal.
+
+### Corrigido
+
+- O bônus de XP dos eventos do jogo (por exemplo "EVENTO! +10% XP") era ignorado: só o +% de farm entrava. Agora entra em todas as estimativas de XP (ranking, Progresso, metas) até o evento terminar e aparece na lista de bônus ativos.
+
 ### Alterado
 
 - O aviso de versão do jogo diferente da conferida saiu do topo do painel e fica só em **Opções → Versão do jogo**. O registro no log continua.

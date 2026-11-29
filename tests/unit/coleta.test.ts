@@ -134,6 +134,42 @@ describe('Coleta detalhada: troca do dia sazonal', () => {
   });
 });
 
+describe('Coleta detalhada: ficha de combate', () => {
+  it('grava a ficha do pokémon da sessão uma vez, no início', () => {
+    const { r } = criar();
+    r.definirHunt('geodude', 'Geodude', 0);
+    r.registrarFicha({ id: '9', level: 207 });
+    expect(r.sessaoAtual?.ficha).toBeUndefined();
+    r.registrarPokemon({ id: '9', speciesId: 6, level: 207 });
+    r.registrarFicha({ id: '10', level: 50 });
+    r.registrarFicha({ id: '9', level: 207, ivs: { atk: 31 }, stats: { atk: 900 }, maxHp: 5000 });
+    r.registrarFicha({ id: '9', level: 209 });
+    expect(r.sessaoAtual?.ficha).toEqual({
+      id: '9',
+      level: 207,
+      ivs: { atk: 31 },
+      stats: { atk: 900 },
+      maxHp: 5000,
+    });
+  });
+});
+
+describe('Coleta detalhada: troca de bônus', () => {
+  const vip = { xpTreinador: 1.5, xpPokemon: 1.5, lootPct: 0, ativos: ['VIP ×1,5'] };
+  it('grava os bônus e divide a sessão quando o multiplicador muda', () => {
+    const { r, salvas } = criar();
+    r.definirHunt('geodude', 'Geodude', 0);
+    r.registrarBonus(vip);
+    abate(r, 0, 3);
+    r.registrarBonus({ ...vip, ativos: ['VIP ×1,5', 'outro rótulo'] });
+    expect(salvas).toHaveLength(0);
+    r.registrarBonus({ xpTreinador: 1.65, xpPokemon: 1.65, lootPct: 5, ativos: ['VIP', 'evento'] });
+    expect(salvas).toHaveLength(1);
+    expect(salvas[0]).toMatchObject({ abates: 1, bonus: vip });
+    expect(r.sessaoAtual).toMatchObject({ abates: 0, bonus: { xpPokemon: 1.65, lootPct: 5 } });
+  });
+});
+
 describe('Coleta detalhada: troca de bike', () => {
   it('grava a bike e divide a sessão quando ela muda', () => {
     const { r, salvas } = criar();

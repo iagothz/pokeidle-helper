@@ -1,5 +1,6 @@
 import { atacanteDe } from '../analysis/atacante';
 import { fatorBike } from '../analysis/bicicleta';
+import { pokemonNaEpoca, projetarSessao, type ProjecaoSessao } from '../analysis/projecao';
 import { calibrar, calibrarComponentes, type Calibracao } from '../analysis/calibracao';
 import { ouroPorAbate, xpDoNivel } from '../analysis/formulasJogo';
 import type { Multiplicadores } from '../analysis/multiplicadores';
@@ -104,6 +105,39 @@ export class ServicoSimulacao {
       }),
     );
     return residual ? { ...residual, componentes, ajustes } : null;
+  }
+
+  projetar(sessao: Sessao, calibracao: Calibracao | null): ProjecaoSessao | null {
+    const hunt = this.estado.huntPorSlug(sessao.huntSlug);
+    const dia = this.diaDaSessao(sessao);
+    const registro = sessao.pokemon;
+    if (!hunt || !dia || !registro) return null;
+    const atual = this.estado.jogador()?.pokemons.find((p) => String(p.id) === registro.id);
+    if (!atual) return null;
+    const epoca = pokemonNaEpoca(sessao, atual);
+    if (!epoca) return null;
+    const ajustes = calibracao?.ajustes ?? {};
+    const deslocamentoEpoca =
+      ajustes.deslocamentoPorAbateS !== undefined
+        ? {
+            deslocamentoPorAbateS:
+              (ajustes.deslocamentoPorAbateS * this.fatorBikeAtual()) / this.fatorDaSessao(sessao),
+          }
+        : {};
+    const simEpoca = this.simuladorPara(epoca.pokemon, {
+      ...ajustes,
+      ...dia,
+      ...deslocamentoEpoca,
+    })?.(hunt);
+    const simAgora = this.simuladorPara(atual, ajustes)?.(hunt);
+    if (!simEpoca || !simAgora) return null;
+    return projetarSessao(
+      sessao,
+      simEpoca.abatesH,
+      simAgora.abatesH,
+      { epoca: epoca.pokemon.level ?? null, agora: atual.level ?? null },
+      epoca.reconstruida,
+    );
   }
 
   private casosDeCalibracao(sessoes: readonly Sessao[]) {

@@ -63,6 +63,7 @@ export interface BonusJogador {
   guildBonusPct?: number;
   guildBoostAte?: number;
   farmEventoPct: number;
+  evento?: { xpTreinadorPct: number; xpPokemonPct: number; ate: number };
 }
 
 type Ouvinte = () => void;
@@ -277,6 +278,16 @@ export class EstadoJogo {
     const evento = esquemaEvento.safeParse(this.bruto.evento);
     const farmEventoPct =
       evento.success && evento.data.terminaEm > agora ? Math.max(0, evento.data.farmPct) : 0;
+    const xpEvento =
+      evento.success && (evento.data.xpTreinadorPct > 0 || evento.data.xpPokemonPct > 0)
+        ? {
+            evento: {
+              xpTreinadorPct: Math.max(0, evento.data.xpTreinadorPct),
+              xpPokemonPct: Math.max(0, evento.data.xpPokemonPct),
+              ate: evento.data.terminaEm,
+            },
+          }
+        : {};
     return {
       tiposBoost: this._tiposBoost,
       loja: {
@@ -286,6 +297,7 @@ export class EstadoJogo {
       ...(b.guildBonusPct !== undefined ? { guildBonusPct: b.guildBonusPct } : {}),
       ...(b.guild?.boostAte !== undefined ? { guildBoostAte: b.guild.boostAte } : {}),
       farmEventoPct,
+      ...xpEvento,
     };
   }
 

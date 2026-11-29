@@ -16,7 +16,7 @@ import {
   pontuarParaHunt,
   tiposDoPokemon,
 } from '../../src/analysis/dicasTipo';
-import { montarRanking, ordenar } from '../../src/analysis/ranking';
+import { montarRanking, ordenar, valorDaLinha } from '../../src/analysis/ranking';
 import { MULTIPLICADORES_NEUTROS } from '../../src/analysis/multiplicadores';
 import { novaSessao, type Sessao } from '../../src/domain/sessao';
 import { CatalogoEspecies, CatalogoItens } from '../../src/domain/catalogo';
@@ -449,7 +449,7 @@ describe('ranking de hunts', () => {
     expect(semCalib.linhas.find((l) => l.slug === 'geodude')!.fonte).toBe('teorico');
   });
 
-  it('XP cru: simulação sem dia sazonal, sem bônus de XP, com o ritmo calibrado', () => {
+  it('valores crus: simulação sem dia sazonal nem bônus, com o ritmo calibrado', () => {
     const simularCru = (h: Hunt) => ({
       abatesH: h.slug === 'geodude' ? 40 : 400,
       tAbateMedioS: 9,
@@ -459,7 +459,7 @@ describe('ranking de hunts', () => {
     });
     const r = montarRanking({
       hunts,
-      sessoes: [sessaoReal('bellsprout', 3_600_000, 300)],
+      sessoes: [],
       catalogo: especies,
       tabela,
       ativo: charmander,
@@ -468,12 +468,11 @@ describe('ranking de hunts', () => {
       amostraMinimaMs: 900_000,
       simularCru,
       calibracao: { fator: 0.5, sessoes: 3 },
-      multiplicadores: { ...MULTIPLICADORES_NEUTROS, xpPokemon: 2.25 },
+      multiplicadores: { ...MULTIPLICADORES_NEUTROS, xpPokemon: 2.25, bonusLootPct: 50 },
     });
     const g = r.linhas.find((l) => l.slug === 'geodude')!;
-    expect(g.xpCruH).toBeCloseTo(20 * xpDoNivel(geodude.nivel), 6);
-    const b = r.linhas.find((l) => l.slug === 'bellsprout')!;
-    expect(b.xpCruH).toBeCloseTo(200 * xpDoNivel(bellsprout.nivel), 6);
+    expect(g.cru.xpH).toBeCloseTo(20 * xpDoNivel(geodude.nivel), 6);
+    expect(g.cru.goldH).toBeCloseTo(20 * ouroPorAbate(geodude.nivel, 0), 6);
     const semSimulador = montarRanking({
       hunts,
       sessoes: [],
@@ -483,7 +482,69 @@ describe('ranking de hunts', () => {
       precos,
       amostraMinimaMs: 900_000,
     });
-    expect(semSimulador.linhas[0]!.xpCruH).toBeNull();
+    const l0 = semSimulador.linhas[0]!;
+    expect(l0.cru.xpH).toBeCloseTo(l0.xpH, 6);
+  });
+
+  it('linha real: XP cru = XP medido ÷ bônus da sessão, e com bônus = cru × bônus de agora', () => {
+    const comBonus: Sessao = {
+      ...sessaoReal('bellsprout', 3_600_000, 300),
+      xpPokemon: 300 * 8 * 1.65,
+      bonus: {
+        xpTreinador: 1.65,
+        xpPokemon: 1.65,
+        lootPct: 0,
+        ativos: ['VIP ×1,5', 'evento +10%'],
+      },
+    };
+    const r = montarRanking({
+      hunts,
+      sessoes: [comBonus],
+      catalogo: especies,
+      tabela,
+      ativo: charmander,
+      time: [charmander],
+      precos,
+      amostraMinimaMs: 900_000,
+      multiplicadores: { ...MULTIPLICADORES_NEUTROS, xpPokemon: 1.5 },
+    });
+    const b = r.linhas.find((l) => l.slug === 'bellsprout')!;
+    expect(b.cru.xpH).toBeCloseTo(300 * 8, 6);
+    expect(b.xpH).toBeCloseTo(300 * 8 * 1.5, 6);
+    expect(valorDaLinha(b, 'xp', false)).toBeCloseTo(300 * 8, 6);
+    expect(valorDaLinha(b, 'xp')).toBeCloseTo(300 * 8 * 1.5, 6);
+  });
+
+  it('com preferirSimulacao, a hunt medida usa a simulação e guarda o medido como referência', () => {
+    const simular = (_h: Hunt) => ({
+      abatesH: 200,
+      tAbateMedioS: 18,
+      acoesPorAbateMedio: 2,
+      segundosParaDesmaiar: null,
+      porEspecie: [],
+    });
+    const entrada = {
+      hunts,
+      sessoes: [sessaoReal('bellsprout', 3_600_000, 300)],
+      catalogo: especies,
+      tabela,
+      ativo: charmander,
+      time: [charmander],
+      precos,
+      amostraMinimaMs: 900_000,
+      simular,
+      calibracao: { fator: 1, sessoes: 1 },
+    };
+    const b = montarRanking({ ...entrada, preferirSimulacao: true }).linhas.find(
+      (l) => l.slug === 'bellsprout',
+    )!;
+    expect(b.fonte).toBe('simulado');
+    expect(b.abatesH).toBe(200);
+    expect(b.medido).toMatchObject({ fonte: 'real', abatesH: 300, sessoes: 1 });
+    expect(b.medido!.comBonus.xpH).toBeCloseTo(300 * 8, 6);
+    const semPreferir = montarRanking(entrada).linhas.find((l) => l.slug === 'bellsprout')!;
+    expect(semPreferir.fonte).toBe('real');
+    expect(semPreferir.abatesH).toBeCloseTo(300, 6);
   });
 
   it('desempata pela fonte e pelo nível', () => {

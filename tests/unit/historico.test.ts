@@ -41,6 +41,31 @@ describe('montarHistorico', () => {
     ]);
   });
 
+  it('mostra os bônus da sessão, o XP cru e o dia sazonal', () => {
+    const h = montarHistorico(
+      [
+        sessao('c', 5000, {
+          xpPokemon: 1650,
+          bonus: {
+            xpTreinador: 1.65,
+            xpPokemon: 1.65,
+            lootPct: 5,
+            ativos: ['VIP ×1,5', 'evento de XP +10%'],
+          },
+          sazonal: { tipo: 'DARK', escudo: false },
+        }),
+        sessao('d', 4000),
+      ],
+      precos,
+    );
+    expect(h.linhas[0]).toMatchObject({
+      bonus: ['VIP ×1,5', 'evento de XP +10%'],
+      tipoSazonal: 'DARK',
+    });
+    expect(h.linhas[0]!.xpCruH).toBeCloseTo(1000, 6);
+    expect(h.linhas[1]).toMatchObject({ bonus: null, xpCruH: null, tipoSazonal: null });
+  });
+
   it('filtra por hunt e resume o total do filtro', () => {
     const h = montarHistorico(sessoes, precos, 'a');
     expect(h.linhas.map((l) => l.id)).toEqual(['a-2000', 'a-1000']);

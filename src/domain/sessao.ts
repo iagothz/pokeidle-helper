@@ -50,11 +50,41 @@ export interface Sessao {
   pokemon?: PokemonDaSessao;
   sazonal?: SazonalDaSessao;
   bicicleta?: Raridade | null;
+  bonus?: BonusDaSessao;
+  ficha?: FichaCombate;
   trechos: Trecho[];
   abatesDetalhe: AbateRegistrado[];
   consumo: ConsumoRegistrado[];
   aberta: boolean;
 }
+
+export interface FichaCombate {
+  id: string;
+  speciesId?: number;
+  level?: number;
+  ivs?: Partial<Record<'hp' | 'atk' | 'def' | 'spAtk' | 'spDef' | 'speed', number>>;
+  quality?: number;
+  potencia?: number;
+  shiny?: boolean;
+  refino?: Partial<Record<'hp' | 'atk' | 'def' | 'spAtk' | 'spDef' | 'speed', number>>;
+  stats?: Partial<Record<'hp' | 'atk' | 'def' | 'spAtk' | 'spDef' | 'speed', number>>;
+  maxHp?: number;
+  tmElemental?: string;
+  tmFisico?: boolean;
+  tmAoe?: boolean;
+}
+
+export interface BonusDaSessao {
+  xpTreinador: number;
+  xpPokemon: number;
+  lootPct: number;
+  ativos: string[];
+}
+
+const mesmoBonus = (a: BonusDaSessao, b: BonusDaSessao) =>
+  Math.abs(a.xpTreinador - b.xpTreinador) < 1e-9 &&
+  Math.abs(a.xpPokemon - b.xpPokemon) < 1e-9 &&
+  Math.abs(a.lootPct - b.lootPct) < 1e-9;
 
 export interface SazonalDaSessao {
   tipo: string | null;
@@ -422,6 +452,20 @@ export class RastreadorSessao {
     });
   }
 
+  registrarBonus(b: BonusDaSessao): void {
+    const s = this.atual;
+    if (!s) return;
+    if (!s.bonus) {
+      s.bonus = { ...b, ativos: [...b.ativos] };
+      return;
+    }
+    if (mesmoBonus(s.bonus, b)) return;
+    this.log.info('Bônus mudaram; sessão dividida', { de: s.bonus, para: b });
+    this.dividir('troca de bônus', {}, (nova) => {
+      nova.bonus = { ...b, ativos: [...b.ativos] };
+    });
+  }
+
   private dividir(
     motivo: string,
     identidadeNova: Partial<IdentidadeTrecho>,
@@ -431,13 +475,14 @@ export class RastreadorSessao {
     if (!s) return;
     const em = this.ultimoMomento;
     const identidade = { ...(this.trecho?.identidade ?? {}), ...identidadeNova };
-    const { pokemon, sazonal, bicicleta } = s;
+    const { pokemon, sazonal, bicicleta, bonus } = s;
     this.encerrar(motivo, em);
     this.iniciar(s.huntSlug, s.huntNome, em, identidade);
     const nova = this.atual as Sessao | null;
     if (!nova) return;
     if (sazonal) nova.sazonal = { ...sazonal };
     if (bicicleta !== undefined) nova.bicicleta = bicicleta;
+    if (bonus) nova.bonus = { ...bonus, ativos: [...bonus.ativos] };
     ajustar(nova);
     if (!pokemon) return;
     const level = identidade.level ?? pokemon.levelFinal ?? pokemon.level;
@@ -463,6 +508,12 @@ export class RastreadorSessao {
     }
     if (s.pokemon.id === p.id && p.level !== undefined && p.level !== s.pokemon.level)
       s.pokemon = { ...s.pokemon, levelFinal: p.level };
+  }
+
+  registrarFicha(f: FichaCombate): void {
+    const s = this.atual;
+    if (!s || s.ficha || s.pokemon?.id !== f.id) return;
+    s.ficha = structuredClone(f);
   }
 
   checkpoint(): void {

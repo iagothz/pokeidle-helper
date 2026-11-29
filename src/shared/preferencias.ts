@@ -29,6 +29,8 @@ export const TAMANHOS_PAINEL = Object.freeze([
 export interface FiltrosUi {
   huntsCriterio: 'lucro' | 'xp';
   huntsAteNivelAtivo: boolean;
+  huntsComBonus: boolean;
+  huntsBase: 'simulacao' | 'medido' | 'projecao';
   timePokemon: string;
   timeCriterio: 'xp' | 'gold';
   historicoHunt: string;
@@ -41,6 +43,8 @@ export interface FiltrosUi {
 export const FILTROS_PADRAO: Readonly<FiltrosUi> = Object.freeze({
   huntsCriterio: 'lucro',
   huntsAteNivelAtivo: false,
+  huntsComBonus: false,
+  huntsBase: 'simulacao',
   timePokemon: '',
   timeCriterio: 'xp',
   historicoHunt: '',
@@ -89,6 +93,8 @@ const esquemaFiltros = z
   .object({
     huntsCriterio: z.enum(['lucro', 'xp']).catch('lucro'),
     huntsAteNivelAtivo: z.boolean().catch(false),
+    huntsComBonus: z.boolean().catch(false),
+    huntsBase: z.enum(['simulacao', 'medido', 'projecao']).catch('simulacao'),
     timePokemon: textoFiltro.catch(''),
     timeCriterio: z.enum(['xp', 'gold']).catch('xp'),
     historicoHunt: textoFiltro.catch(''),

@@ -30,11 +30,18 @@ import {
 import { montarHistorico, type Historico } from '../analysis/historico';
 import { fatorXpTime, receptoresXp, type ReceptorXp } from '../analysis/xpShare';
 import { fatorBike } from '../analysis/bicicleta';
+import {
+  agregarProjecoes,
+  fichaDe,
+  type ProjecaoHunt,
+  type ProjecaoSessao,
+} from '../analysis/projecao';
 import type { Raridade } from '../domain/casasBikes';
 import { previsaoDeNivel, type PrevisaoNivel } from '../analysis/metas';
 import {
   FAIXA_NEUTRA,
   calcularMultiplicadores,
+  textoBonus,
   faixaEm,
   faixasDeBonus,
   type BonusAtivo,
@@ -237,12 +244,24 @@ export interface ResultadoImportacao {
   invalidas: number;
 }
 
+const MAX_CANDIDATOS_DO_DIA = 3;
+
 export interface ModeloSazonal {
   tipo: string;
   fim: number | null;
   ativoDoTipo: boolean;
   mudanca: MudancaSazonal | null;
   efeitoAtivo: EfeitoSazonal | null;
+  doTipo: DoTipoDoDia | null;
+}
+
+export interface DoTipoDoDia {
+  pokemon: PokemonJogador;
+  huntSlug: string;
+  huntNome: string;
+  xpH: number;
+  ativoXpH: number | null;
+  ativoHuntNome: string | null;
 }
 
 export interface Modelo {
@@ -282,6 +301,8 @@ export class Aplicacao {
   private cacheRanking: ResultadoRanking | null = null;
   private versaoJogo: string | null = null;
   private cacheTime: AnaliseTime | null = null;
+  private cacheDoTipo: DoTipoDoDia | null = null;
+  private cacheProjecoes = new Map<string, ProjecaoSessao>();
   private analisesValidasAte = Infinity;
   private readonly ativosLogados = new Set<string>();
   private diaCarimbado: number | null = null;
@@ -376,6 +397,14 @@ export class Aplicacao {
     const p = this.d.estado.parametrosCombate;
     this.rastreador.registrarSazonal({ tipo: p.tipoSazonal, escudo: p.escudoSazonal });
     this.rastreador.registrarBicicleta(this.d.estado.jogador()?.bicicleta ?? null);
+    const agora = this.ultimaMensagemEm ?? (this.d.agora ?? Date.now)();
+    const m = calcularMultiplicadores({ agora, ...this.d.estado.bonus(agora) });
+    this.rastreador.registrarBonus({
+      xpTreinador: m.xpTreinador,
+      xpPokemon: m.xpPokemon,
+      lootPct: m.bonusLootPct,
+      ativos: m.ativos.map(textoBonus),
+    });
     const pk = this.d.estado.pokemonAtivo();
     if (!pk) return;
     if (!this.ativosLogados.has(String(pk.id))) {
@@ -390,6 +419,7 @@ export class Aplicacao {
       ...(pk.speciesId !== undefined ? { speciesId: pk.speciesId } : {}),
       ...(pk.level !== undefined ? { level: pk.level } : {}),
     });
+    this.rastreador.registrarFicha(fichaDe(pk));
   }
 
   private salvarSessao(s: Sessao) {
@@ -753,6 +783,7 @@ export class Aplicacao {
     const multiplicadores = calcularMultiplicadores(entradaBonus);
     this.analisesValidasAte = agora + (faixasDeBonus(entradaBonus)[0]?.horas ?? Infinity) * MS_HORA;
     const calibracao = this.simulacao.calibracao(sessoes);
+    const projecoes = this.calcularProjecoes(sessoes, calibracao);
     const simular = ativo ? this.simulacao.simuladorPara(ativo, calibracao?.ajustes) : null;
     const simularCru = ativo
       ? this.simulacao.simuladorPara(ativo, {
@@ -773,6 +804,8 @@ export class Aplicacao {
       multiplicadores,
       ...(simular ? { simular } : {}),
       ...(simularCru ? { simularCru } : {}),
+      preferirSimulacao: true,
+      projecoes,
       calibracao,
       ...(estado.parametrosCombate.tipoSazonal
         ? { tipoSazonal: estado.parametrosCombate.tipoSazonal }
@@ -801,6 +834,66 @@ export class Aplicacao {
             calibracao,
           }
         : null;
+    this.cacheDoTipo = jogador
+      ? this.melhorDoTipoDoDia(jogador, ativo ?? null, calibracao, multiplicadores)
+      : null;
+  }
+
+  private calcularProjecoes(
+    sessoes: readonly Sessao[],
+    calibracao: Calibracao | null,
+  ): Map<string, ProjecaoHunt> {
+    this.cacheProjecoes = new Map();
+    const porHunt = new Map<string, { msAtivo: number; projecao: ProjecaoSessao }[]>();
+    for (const s of sessoes) {
+      const projecao = this.simulacao.projetar(s, calibracao);
+      if (!projecao) continue;
+      this.cacheProjecoes.set(s.id, projecao);
+      const lista = porHunt.get(s.huntSlug) ?? [];
+      lista.push({ msAtivo: s.msAtivo, projecao });
+      porHunt.set(s.huntSlug, lista);
+    }
+    const saida = new Map<string, ProjecaoHunt>();
+    for (const [slug, lista] of porHunt) {
+      const p = agregarProjecoes(lista);
+      if (p) saida.set(slug, p);
+    }
+    return saida;
+  }
+
+  private melhorDoTipoDoDia(
+    jogador: Jogador,
+    ativo: PokemonJogador | null,
+    calibracao: Calibracao | null,
+    mult: Multiplicadores,
+  ): DoTipoDoDia | null {
+    const estado = this.d.estado;
+    const tipo = estado.parametrosCombate.tipoSazonal;
+    if (!tipo) return null;
+    const nivel = jogador.level;
+    const hunts = estado.hunts.filter((h) => nivel === undefined || h.nivel <= nivel);
+    const limitePokemon = nivel !== undefined ? nivel + FOLGA_NIVEL_POKEMON : Infinity;
+    const candidatos = jogador.pokemons
+      .filter((p) => String(p.id) !== String(ativo?.id))
+      .filter((p) => (p.level ?? 0) <= limitePokemon)
+      .filter((p) => tiposDoPokemon(p, this.d.especies)?.defesa.includes(tipo) ?? false)
+      .toSorted((a, b) => (b.level ?? 0) - (a.level ?? 0))
+      .slice(0, MAX_CANDIDATOS_DO_DIA);
+    let melhor: Omit<DoTipoDoDia, 'ativoXpH' | 'ativoHuntNome'> | null = null;
+    for (const pokemon of candidatos) {
+      const [top] = this.simulacao.melhoresHunts(pokemon, hunts, 'xp', 1, calibracao, mult);
+      if (top && (!melhor || top.xpPokemonH > melhor.xpH))
+        melhor = { pokemon, huntSlug: top.slug, huntNome: top.nome, xpH: top.xpPokemonH };
+    }
+    if (!melhor) return null;
+    const doAtivo = ativo
+      ? this.simulacao.melhoresHunts(ativo, hunts, 'xp', 1, calibracao, mult)[0]
+      : undefined;
+    return {
+      ...melhor,
+      ativoXpH: doAtivo?.xpPokemonH ?? null,
+      ativoHuntNome: doAtivo?.nome ?? null,
+    };
   }
 
   private montarSazonal(ativo: PokemonJogador | null): ModeloSazonal | null {
@@ -815,6 +908,7 @@ export class Aplicacao {
       ativoDoTipo: tipos.includes(tipo),
       mudanca,
       efeitoAtivo: mudanca ? efeitoNoAtivo(tipos, mudanca) : null,
+      doTipo: this.cacheDoTipo,
     };
   }
 
@@ -1001,7 +1095,18 @@ export class Aplicacao {
   }
 
   historico(filtroSlug?: string, limite?: number): Historico {
-    return montarHistorico([...this.sessoes.values()], this.precos(), filtroSlug, limite);
+    this.rankingAtual();
+    return montarHistorico([...this.sessoes.values()], this.precos(), filtroSlug, limite, (s) => {
+      const p = this.cacheProjecoes.get(s.id);
+      const hunt = this.d.estado.huntPorSlug(s.huntSlug);
+      if (!p || !hunt) return null;
+      return {
+        xpCruH: p.abatesHAgora * xpDoNivel(hunt.nivel),
+        nivelEpoca: p.nivelEpoca,
+        nivelAgora: p.nivelAgora,
+        reconstruida: p.reconstruida,
+      };
+    });
   }
 
   async importarSessoes(json: unknown): Promise<ResultadoImportacao> {

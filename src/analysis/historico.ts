@@ -13,6 +13,17 @@ export interface LinhaHistorico {
   lucroH: number;
   vendasAutoH: number;
   desmaios: number;
+  bonus: string[] | null;
+  xpCruH: number | null;
+  tipoSazonal: string | null;
+  projecao: ProjecaoNoHistorico | null;
+}
+
+export interface ProjecaoNoHistorico {
+  xpCruH: number;
+  nivelEpoca: number | null;
+  nivelAgora: number | null;
+  reconstruida: boolean;
 }
 
 export interface ResumoHistorico {
@@ -35,6 +46,7 @@ export function montarHistorico(
   precos: Precos,
   filtroSlug?: string,
   limite = LIMITE_HISTORICO,
+  projetar?: (s: Sessao) => ProjecaoNoHistorico | null,
 ): Historico {
   const nomes = new Map<string, string>();
   for (const s of sessoes) if (!nomes.has(s.huntSlug)) nomes.set(s.huntSlug, s.huntNome);
@@ -59,6 +71,10 @@ export function montarHistorico(
       lucroH: t.lucroLiquidoH,
       vendasAutoH: t.vendasAutoH,
       desmaios: s.desmaios ?? 0,
+      bonus: s.bonus ? [...s.bonus.ativos] : null,
+      xpCruH: s.bonus && s.bonus.xpPokemon > 0 ? t.xpPokemonH / s.bonus.xpPokemon : null,
+      tipoSazonal: s.sazonal?.tipo ?? null,
+      projecao: projetar?.(s) ?? null,
     };
   });
   const total = taxasDe(agregar(filtradas), precos);

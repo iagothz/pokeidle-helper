@@ -13,10 +13,25 @@ export interface EntradaMultiplicadores {
   guildBonusPct?: number | undefined;
   guildBoostAte?: number | undefined;
   farmEventoPct?: number | undefined;
+  evento?: EventoXp | undefined;
+}
+
+export interface EventoXp {
+  xpTreinadorPct?: number | undefined;
+  xpPokemonPct?: number | undefined;
+  ate?: number | undefined;
 }
 
 export type BonusAtivo =
   { rotulo: string; mult: number; ate?: number } | { rotulo: string; pct: number; ate?: number };
+
+const decimal = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 });
+
+export function textoBonus(b: BonusAtivo): string {
+  return 'mult' in b
+    ? `${b.rotulo} ×${decimal.format(b.mult)}`
+    : `${b.rotulo} +${decimal.format(b.pct)}%`;
+}
 
 export interface Multiplicadores {
   xpTreinador: number;
@@ -76,20 +91,38 @@ export function calcularMultiplicadores(e: EntradaMultiplicadores): Multiplicado
   const boostGuild = vigente(e.guildBoostAte) ? BOOST_GUILD_MULT : 1;
   if (boostGuild !== 1)
     ativos.push({ rotulo: 'boost da guild', mult: boostGuild, ate: Number(e.guildBoostAte) });
+  const eventoVigente = vigente(e.evento?.ate);
+  const pctEvento = (v: number | undefined) => (eventoVigente ? Math.max(0, Number(v) || 0) : 0);
+  const evTreinador = pctEvento(e.evento?.xpTreinadorPct);
+  const evPokemon = pctEvento(e.evento?.xpPokemonPct);
+  const ateEvento = Number(e.evento?.ate);
+  if (evTreinador > 0 && evTreinador === evPokemon)
+    ativos.push({ rotulo: 'evento de XP', pct: evTreinador, ate: ateEvento });
+  else {
+    if (evTreinador > 0)
+      ativos.push({ rotulo: 'evento de XP treinador', pct: evTreinador, ate: ateEvento });
+    if (evPokemon > 0)
+      ativos.push({ rotulo: 'evento de XP pokémon', pct: evPokemon, ate: ateEvento });
+  }
   const farmPct = Math.max(0, Number(e.farmEventoPct) || 0);
   if (farmPct > 0) ativos.push({ rotulo: 'evento de farm', pct: farmPct });
 
   const comum = vip * (1 + guildPct / 100) * boostGuild;
   return {
-    xpTreinador: boosts.xp * comum,
-    xpPokemon: boosts.pokexp * comum,
+    xpTreinador: boosts.xp * comum * (1 + evTreinador / 100),
+    xpPokemon: boosts.pokexp * comum * (1 + evPokemon / 100),
     bonusLootPct: (boosts.loot - 1) * 100 + guildPct + farmPct,
     ativos,
   };
 }
 
 function vencimentosFuturos(e: EntradaMultiplicadores): number[] {
-  const candidatos = [e.loja?.vipAte, e.guildBoostAte, ...Object.values(e.loja?.boosts ?? {})];
+  const candidatos = [
+    e.loja?.vipAte,
+    e.guildBoostAte,
+    e.evento?.ate,
+    ...Object.values(e.loja?.boosts ?? {}),
+  ];
   const futuros = candidatos.map(Number).filter((t) => Number.isFinite(t) && t > e.agora);
   return [...new Set(futuros)].toSorted((a, b) => a - b);
 }

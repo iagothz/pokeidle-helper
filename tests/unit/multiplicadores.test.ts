@@ -43,6 +43,32 @@ describe('calcularMultiplicadores', () => {
     ]);
   });
 
+  it('aplica o XP do evento do jogo até ele terminar', () => {
+    const evento = { xpTreinadorPct: 10, xpPokemonPct: 20, ate: AGORA + 1 };
+    const m = calcularMultiplicadores({
+      agora: AGORA,
+      tiposBoost,
+      loja: { vipAte: AGORA + 1 },
+      evento,
+    });
+    expect(m.xpTreinador).toBeCloseTo(VIP_MULT_XP * 1.1, 10);
+    expect(m.xpPokemon).toBeCloseTo(VIP_MULT_XP * 1.2, 10);
+    expect(m.ativos).toContainEqual({ rotulo: 'evento de XP treinador', pct: 10, ate: AGORA + 1 });
+    expect(m.ativos).toContainEqual({ rotulo: 'evento de XP pokémon', pct: 20, ate: AGORA + 1 });
+    expect(calcularMultiplicadores({ agora: AGORA + 1, tiposBoost, evento })).toEqual(
+      MULTIPLICADORES_NEUTROS,
+    );
+    const faixas = faixasDeBonus({
+      agora: AGORA,
+      tiposBoost,
+      evento: { ...evento, ate: AGORA + HORA },
+    });
+    expect(faixas.map((f) => [f.horas, f.xpPokemon])).toEqual([
+      [1, 1.2],
+      [Infinity, 1],
+    ]);
+  });
+
   it('ignora bônus vencidos e boosts sem tipo conhecido', () => {
     const m = calcularMultiplicadores({
       agora: AGORA,

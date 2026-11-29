@@ -1,4 +1,4 @@
-# Protocolo do jogo (levantado na v1.488.1, conferido na v1.492.0, 26/11/2026)
+# Protocolo do jogo (levantado na v1.488.1, conferido na v1.496.0, 28/11/2026)
 
 ## Versão do jogo
 

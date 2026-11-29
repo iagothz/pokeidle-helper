@@ -1,6 +1,6 @@
 import type { Hunt } from '../domain/schemas';
 
-export const VERSAO_FORMULAS = '1.492.0';
+export const VERSAO_FORMULAS = '1.496.0';
 
 const NIVEL_ANCORA = 150;
 const XP_ANCORA = 0.6 * NIVEL_ANCORA ** 2;

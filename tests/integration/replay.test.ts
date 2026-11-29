@@ -118,7 +118,9 @@ describe('replay ponta a ponta (captura → ponte → domínio → persistência
     expect(modelo.sessao!.tipo?.classificacao).toBe('desvantagem');
     expect(modelo.sessao!.sugestao?.nome).toBe('Squirtle');
     const linhas = modelo.ranking!.linhas;
-    expect(linhas.find((l) => l.slug === 'bellsprout')!.fonte).toBe('real');
+    const bellsprout = linhas.find((l) => l.slug === 'bellsprout')!;
+    expect(bellsprout.fonte).toBe('simulado');
+    expect(bellsprout.medido?.sessoes).toBe(1);
     expect(linhas.find((l) => l.slug === 'geodude')!.fonte).toBe('simulado');
     expect(modelo.diagnostico).toMatchObject({
       welcome: true,
@@ -147,7 +149,7 @@ describe('replay ponta a ponta (captura → ponte → domínio → persistência
     const segunda = await montar('replay-2');
     segunda.app.receber(envelope(welcome, 0));
     expect(segunda.app.modelo().diagnostico.sessoesSalvas).toBe(1);
-    expect(segunda.app.modelo().ranking!.linhas[0]!.fonte).toBe('real');
+    expect(segunda.app.modelo().ranking!.linhas[0]!.medido?.sessoes).toBe(1);
     segunda.app.receber(envelope({ t: 'estado', estado: { noCentro: true } }, 300_000));
     expect(segunda.app.modelo().sessao).toBeNull();
 

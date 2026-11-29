@@ -11,7 +11,7 @@ const prefixo = process.argv[3] ?? 'painel';
 const fixture = async (nome) => readFile(path.join(raiz, 'tests/fixtures', nome), 'utf8');
 const executavel = process.env.CHROME_PATH;
 const pagina = `<!doctype html><html><head><meta charset="utf-8"><title>Pokeidle</title>
-<script src="app.js?v=1.492.0"></script></head><body style="margin:0;background:#3a5a2a;height:100vh">
+<script src="app.js?v=1.496.0"></script></head><body style="margin:0;background:#3a5a2a;height:100vh">
 <script>const ws = new WebSocket('wss://pokeidle.io'); ws.onopen = () => ws.send('{"t":"hello"}');</script></body></html>`;
 
 const perfil = await mkdtemp(path.join(tmpdir(), 'pokeidle-prints-'));
