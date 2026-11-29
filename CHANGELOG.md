@@ -5,6 +5,8 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Não lançado]
 
+## [0.20.1] - 2026-11-28
+
 ### Corrigido
 
 - A estimativa de uma hunt era dominada por sessões longas e antigas: 8h48 de Sunkern num dia FIRE, com o pokémon mais fraco, pesavam mais que as sessões de hoje e inflavam a recomendação em uns 12%. Agora, dentro da projeção, cada sessão pesa `tempo × ½^(idade ÷ 6h)`, então as sessões recentes mandam. O tempo medido total continua decidindo quanto a projeção pesa contra a simulação, porque mesmo uma sessão antiga mostra o quanto a simulação erra naquela hunt.
