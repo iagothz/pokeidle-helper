@@ -30,7 +30,9 @@ export interface FiltrosUi {
   huntsCriterio: 'lucro' | 'xp';
   huntsAteNivelAtivo: boolean;
   huntsComBonus: boolean;
-  huntsBase: 'simulacao' | 'medido' | 'projecao';
+  huntsFonte: 'estimativa' | 'simulacao' | 'medido' | 'projecao';
+  huntsAvancado: boolean;
+  sessaoDetalhes: boolean;
   timePokemon: string;
   timeCriterio: 'xp' | 'gold';
   historicoHunt: string;
@@ -44,7 +46,9 @@ export const FILTROS_PADRAO: Readonly<FiltrosUi> = Object.freeze({
   huntsCriterio: 'lucro',
   huntsAteNivelAtivo: false,
   huntsComBonus: false,
-  huntsBase: 'simulacao',
+  huntsFonte: 'estimativa',
+  huntsAvancado: false,
+  sessaoDetalhes: false,
   timePokemon: '',
   timeCriterio: 'xp',
   historicoHunt: '',
@@ -94,7 +98,9 @@ const esquemaFiltros = z
     huntsCriterio: z.enum(['lucro', 'xp']).catch('lucro'),
     huntsAteNivelAtivo: z.boolean().catch(false),
     huntsComBonus: z.boolean().catch(false),
-    huntsBase: z.enum(['simulacao', 'medido', 'projecao']).catch('simulacao'),
+    huntsFonte: z.enum(['estimativa', 'simulacao', 'medido', 'projecao']).catch('estimativa'),
+    huntsAvancado: z.boolean().catch(false),
+    sessaoDetalhes: z.boolean().catch(false),
     timePokemon: textoFiltro.catch(''),
     timeCriterio: z.enum(['xp', 'gold']).catch('xp'),
     historicoHunt: textoFiltro.catch(''),

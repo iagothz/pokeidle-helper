@@ -94,6 +94,60 @@ function LinhaOnde({ o }: { o: OndeCai }) {
   );
 }
 
+type OndeHunt = Extract<OndeCai, { tipo: 'hunt' }>;
+
+const porHoraDe = (o: OndeHunt) => o.porHora ?? -1;
+
+export function ordenarOnde(hunts: readonly OndeHunt[]): OndeHunt[] {
+  return hunts.toSorted(
+    (a, b) => Number(b.liberada) - Number(a.liberada) || porHoraDe(b) - porHoraDe(a),
+  );
+}
+
+function LinhasOnde({ onde }: { onde: readonly OndeCai[] }) {
+  const hunts = onde.filter((o): o is OndeHunt => o.tipo === 'hunt');
+  const bosses = onde.filter((o) => o.tipo === 'boss');
+  const outland = ordenarOnde(hunts.filter((o) => o.outland));
+  const normais = ordenarOnde(hunts.filter((o) => !o.outland));
+  const agrupar = outland.length > 1;
+  const melhorOutland = outland[0];
+  return (
+    <>
+      {normais.map((o) => (
+        <LinhaOnde key={o.slug} o={o} />
+      ))}
+      {agrupar && melhorOutland ? (
+        <tr class="grupo-outland">
+          <td colSpan={4}>
+            <details>
+              <summary>
+                <b>Outland</b> <span class="muted">({numero(outland.length)} hunts)</span> · melhor:{' '}
+                {melhorOutland.nome}
+                {melhorOutland.porHora !== null
+                  ? ` com ${quantidade(melhorOutland.porHora)}/h`
+                  : ''}{' '}
+                · {chance(melhorOutland.chance)} por abate
+              </summary>
+              <table>
+                <tbody>
+                  {outland.map((o) => (
+                    <LinhaOnde key={o.slug} o={o} />
+                  ))}
+                </tbody>
+              </table>
+            </details>
+          </td>
+        </tr>
+      ) : (
+        outland.map((o) => <LinhaOnde key={o.slug} o={o} />)
+      )}
+      {bosses.map((o) =>
+        o.tipo === 'boss' ? <LinhaOnde key={`${o.key}-${o.premio ?? ''}`} o={o} /> : null,
+      )}
+    </>
+  );
+}
+
 export function AbaDrops({
   app,
   automacao,
@@ -205,9 +259,7 @@ export function AbaDrops({
               </tr>
             </thead>
             <tbody>
-              {mapaPorItem(item, m.linhas, m.bosses).map((o) => (
-                <LinhaOnde key={o.tipo === 'hunt' ? o.slug : `${o.key}-${o.premio ?? ''}`} o={o} />
-              ))}
+              <LinhasOnde onde={mapaPorItem(item, m.linhas, m.bosses)} />
             </tbody>
           </table>
         </>

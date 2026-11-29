@@ -317,11 +317,12 @@ describe('painel', () => {
     );
     app.receber(env({ t: 'batalha', ev: [{ k: 'spawn', speciesId: 69 }] }, 1000));
     await esperar();
-    expect(ui.raiz.textContent).not.toContain('Autonomia');
+    const placar = () => ui.raiz.querySelector('.placar')?.textContent ?? '';
+    expect(placar()).not.toContain('Autonomia');
     app.receber(env({ t: 'batalha', ev: [{ k: 'cura', itemId: 11 }] }, 1000));
     await esperar();
-    expect(ui.raiz.textContent).toContain('Autonomia');
-    expect(ui.raiz.textContent).toContain('medindo');
+    expect(placar()).toContain('Autonomia');
+    expect(placar()).toContain('medindo');
 
     for (let i = 1; i <= 12; i++) {
       const ev: unknown[] = [{ k: 'spawn', speciesId: 69 }];
@@ -609,13 +610,52 @@ describe('painel', () => {
     const nomes = () =>
       [...ui.raiz.querySelectorAll('tbody td:first-child')].map((td) => td.textContent ?? '');
     expect(nomes().some((n) => n.includes('Geodude'))).toBe(true);
-    expect(nomes().find((n) => n.includes('Bellsprout'))).toMatch(/medido:/);
+    expect(ui.raiz.querySelector('.card-rec')?.textContent).toMatch(
+      /Você já está na melhor hunt|Vá para|Não vale trocar/,
+    );
+    expect(nomes().find((n) => n.includes('Bellsprout'))).toMatch(/medidos/);
     const base = ui.raiz.querySelector('select[aria-label="Base do ranking"]') as HTMLSelectElement;
     base.value = 'medido';
     base.dispatchEvent(new Event('change', { bubbles: true }));
     await esperar(10);
     expect(nomes().some((n) => n.includes('Geodude'))).toBe(false);
-    expect(nomes().find((n) => n.includes('Bellsprout'))).toMatch(/simulado:.*medidos/);
+    const celula = [...ui.raiz.querySelectorAll('tbody tr')]
+      .find((tr) => tr.textContent?.includes('Bellsprout'))!
+      .querySelector('td.celula-valor')!;
+    expect(celula.getAttribute('title')).toMatch(/simulado .* · medido .* em /);
+  });
+
+  it('faixa de resumo, menu Mais e meta do treinador no card da sessão', async () => {
+    const app = criarApp();
+    const acoes = acoesFalsas();
+    const ui = montarInterface(document, app, acoes);
+    desmontar = ui.desmontar;
+    clicar(ui.raiz, 'PH');
+    await esperar(10);
+    app.receber(env(welcome, 0));
+    for (const b of batalhas) app.receber(env({ t: 'batalha', ev: b.ev }, b.em));
+    await esperar();
+    const faixa = ui.raiz.querySelector('.faixa-resumo') as HTMLButtonElement;
+    expect(faixa.textContent).toMatch(/XP\/h.*Lucro\/h.*Autonomia.*nv 5/);
+    const mais = ui.raiz.querySelector('.botao-mais') as HTMLButtonElement;
+    expect(mais.textContent).toBe('Mais ▾');
+    mais.click();
+    await esperar(10);
+    expect(ui.raiz.querySelector('.menu-mais')?.classList.contains('aberto')).toBe(true);
+    clicar(ui.raiz, 'Drops');
+    await esperar(10);
+    expect(ui.raiz.querySelector('.menu-mais')?.classList.contains('aberto')).toBe(false);
+    expect((ui.raiz.querySelector('.botao-mais') as HTMLButtonElement).textContent).toBe('Drops ▾');
+    faixa.click();
+    await esperar(10);
+    const alvo = ui.raiz.querySelector('.kpi-meta input') as HTMLInputElement;
+    alvo.value = '10';
+    alvo.dispatchEvent(new Event('change', { bubbles: true }));
+    await esperar(10);
+    expect(acoes.salvarPreferencias).toHaveBeenLastCalledWith(
+      expect.objectContaining({ filtros: expect.objectContaining({ metas: { Treinador: 10 } }) }),
+    );
+    expect(ui.raiz.querySelector('.kpi-meta')?.textContent).toMatch(/Meta do treinador~/);
   });
 
   it('mostra onde vai o tempo: luta, deslocamento e espera de onda', async () => {

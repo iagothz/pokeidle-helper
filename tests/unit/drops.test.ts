@@ -214,3 +214,27 @@ describe('mapa por item e melhor hunt para farmar', () => {
     expect(melhorHuntParaItem('inexistente', linhas)).toBeNull();
   });
 });
+
+describe('ordem das hunts no mapa por item', () => {
+  it('liberadas primeiro, depois o maior por hora', async () => {
+    const { ordenarOnde } = await import('../../src/ui/AbaDrops');
+    const h = (slug: string, liberada: boolean, porHora: number | null) => ({
+      tipo: 'hunt' as const,
+      slug,
+      nome: slug,
+      nivel: 1,
+      outland: false,
+      liberada,
+      fonte: 'especie' as const,
+      chance: 0.1,
+      qtdPorAbate: 0.1,
+      abatesAteUm: 10,
+      porHora,
+    });
+    expect(
+      ordenarOnde([h('a', false, 99), h('b', true, 1), h('c', true, 5), h('d', true, null)]).map(
+        (o) => o.slug,
+      ),
+    ).toEqual(['c', 'b', 'd', 'a']);
+  });
+});

@@ -15,6 +15,7 @@ import type { RespostaBackup } from '../background/gravadorBackup';
 import type { EnvelopeValido } from '../bridge/receptor';
 import type { Sessao } from '../domain/sessao';
 import { ServicoAutomacao } from './automacao/servicoAutomacao';
+import { estimar } from '../analysis/recomendacao';
 import { montarAcoesAutomacao } from './automacao/acoesAutomacao';
 import {
   CHAVE_PREFERENCIAS_AUTOMACAO,
@@ -204,7 +205,11 @@ async function iniciar() {
       const linha = app.modelo().ranking?.linhas.find((l) => l.slug === slug);
       return linha?.melhorPokemon ? String(linha.melhorPokemon.id) : null;
     },
-    candidatasRotacao: () => app.modelo().ranking?.linhas ?? [],
+    candidatasRotacao: () =>
+      (app.modelo().ranking?.linhas ?? []).map((l) => {
+        const v = estimar(l).valores;
+        return { slug: l.slug, nivel: l.nivel, xpH: v.xpH, goldH: v.goldH, lucroH: v.lucroH };
+      }),
     especiePorNome: (() => {
       let mapa: Map<string, number> | null = null;
       return (nome: string) => {

@@ -2,10 +2,8 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import type { RespostaBackup } from '../background/gravadorBackup';
 import type { Aplicacao, Modelo, ModeloSazonal, ResultadoImportacao } from '../content/aplicacao';
 import {
-  ordenar,
   valorDaLinha,
   valoresDaLinha,
-  type BaseRanking,
   type Criterio,
   type LinhaRanking,
 } from '../analysis/ranking';
@@ -23,6 +21,15 @@ import { AbaSessao } from './AbaSessao';
 import { AbaProgresso } from './AbaProgresso';
 import { AbaTime } from './AbaTime';
 import { AbaDrops } from './AbaDrops';
+import {
+  CardRecomendacao,
+  FaixaResumo,
+  ROTULO_CONFIANCA,
+  metaDoTreinador,
+  recomendacaoDo,
+  textoGanho,
+} from './Resumo';
+import { estimar, recomendar, valorEstimado } from '../analysis/recomendacao';
 import { AbaAutomacao, usarModeloAutomacao, type AcoesAutomacao } from './AbaAutomacao';
 import { usarArraste } from './arraste';
 import { FiltrosContexto, usarFiltros } from './filtros';
@@ -127,12 +134,15 @@ function SecaoBackup({
 
 type Aba = AbaPainel;
 
-const ABAS: readonly (readonly [Aba, string])[] = [
+const ABAS_PRINCIPAIS: readonly (readonly [Aba, string])[] = [
   ['sessao', 'Sessão'],
-  ['time', 'Time'],
-  ['progresso', 'Progresso'],
-  ['economia', 'Economia'],
   ['hunts', 'Hunts'],
+  ['progresso', 'Progresso'],
+  ['time', 'Time'],
+];
+
+const ABAS_MAIS: readonly (readonly [Aba, string])[] = [
+  ['economia', 'Economia'],
   ['drops', 'Drops'],
   ['historico', 'Histórico'],
   ['automacao', 'Automação'],
@@ -147,14 +157,6 @@ const formatoData = new Intl.DateTimeFormat('pt-BR', {
   hour: '2-digit',
   minute: '2-digit',
 });
-
-const ROTULO_FONTE: Record<LinhaRanking['fonte'], string> = {
-  real: 'real',
-  'real-pouca-amostra': 'pouca amostra',
-  simulado: 'simulado',
-  estimado: 'estimado',
-  teorico: 'teto teórico',
-};
 
 function usarModelo(app: Aplicacao, intervaloMs = 1000): Modelo {
   const [modelo, definir] = useState(() => app.modelo());
@@ -178,6 +180,15 @@ function usarModelo(app: Aplicacao, intervaloMs = 1000): Modelo {
   return modelo;
 }
 
+type FonteHunts = FiltrosUi['huntsFonte'];
+
+const ROTULO_FONTE_HUNTS: Record<FonteHunts, string> = {
+  estimativa: 'Estimativa combinada (recomendado)',
+  simulacao: 'Simulação de agora',
+  medido: 'Medido (histórico)',
+  projecao: 'Projeção do histórico',
+};
+
 function AbaHunts({ modelo, automacao }: { modelo: Modelo; automacao: AcoesAutomacao }) {
   const auto = usarModeloAutomacao(automacao);
   const prefsAuto = automacao.preferencias();
@@ -185,115 +196,157 @@ function AbaHunts({ modelo, automacao }: { modelo: Modelo; automacao: AcoesAutom
   const { filtros, definir } = usarFiltros();
   const criterio: Criterio = filtros.huntsCriterio;
   const ocultarAltas = filtros.huntsAteNivelAtivo;
-  const definirCriterio = (c: Criterio) => definir({ huntsCriterio: c });
-  const definirOcultar = (v: boolean) => definir({ huntsAteNivelAtivo: v });
   const ranking = modelo.ranking;
   if (!ranking) return <p class="muted">O ranking aparece depois do login no jogo.</p>;
   const limite = ocultarAltas && modelo.nivelTreinador !== null ? modelo.nivelTreinador : undefined;
   const comBonus = filtros.huntsComBonus;
-  const base = filtros.huntsBase;
-  const temBase = (l: LinhaRanking) =>
-    base === 'simulacao' || (base === 'medido' ? !!l.medido : !!l.projecao);
-  const linhas = ordenar(ranking.linhas.filter(temBase), criterio, limite, comBonus, base).slice(
-    0,
-    60,
-  );
-  const valorDe = (l: LinhaRanking) => valorDaLinha(l, criterio, comBonus, base);
-  const lucroDe = (l: LinhaRanking) => valoresDaLinha(l, comBonus, base).lucroH;
-  const timeDe = (l: LinhaRanking) => valoresDaLinha(l, comBonus, base).xpTimeH;
-  const valorEm = (l: LinhaRanking, b: BaseRanking) => valorDaLinha(l, criterio, comBonus, b);
+  const fonte = filtros.huntsFonte;
+  const valorEm = (l: LinhaRanking, f: FonteHunts) =>
+    f === 'estimativa'
+      ? valorEstimado(l, criterio, comBonus)
+      : valorDaLinha(l, criterio, comBonus, f);
+  const valorDe = (l: LinhaRanking) => valorEm(l, fonte);
+  const temFonte = (l: LinhaRanking) =>
+    fonte === 'estimativa' ||
+    fonte === 'simulacao' ||
+    (fonte === 'medido' ? !!l.medido : !!l.projecao);
+  const linhas = ranking.linhas
+    .filter((l) => temFonte(l) && (limite === undefined || l.nivel <= limite))
+    .toSorted((a, b) => valorDe(b) - valorDe(a) || a.nivel - b.nivel)
+    .slice(0, 60);
+  const huntAtual = modelo.sessao?.huntSlug ?? null;
+  const atual = ranking.linhas.find((l) => l.slug === huntAtual) ?? null;
+  const valorAtual = atual ? valorDe(atual) : null;
+  const recomendacao = recomendar(ranking.linhas, {
+    huntAtual,
+    criterio,
+    nivelTreinador: modelo.nivelTreinador,
+    margem: prefsAuto.rotacao.margemPct / 100,
+    comBonus,
+  });
+  const valoresDe = (l: LinhaRanking) =>
+    fonte === 'estimativa'
+      ? estimar(l, comBonus, criterio).valores
+      : valoresDaLinha(l, comBonus, fonte);
+  const fontesDe = (l: LinhaRanking) =>
+    [
+      `simulado ${curto(valorEm(l, 'simulacao'))}`,
+      l.medido ? `medido ${curto(valorEm(l, 'medido'))} em ${duracao(l.medido.msAtivo)}` : null,
+      l.projecao
+        ? `projeção ${curto(valorEm(l, 'projecao'))}${l.projecao.reconstruidas ? ' (reconstruída)' : ''}`
+        : null,
+    ]
+      .filter(Boolean)
+      .join(' · ');
   const valores = linhas.map(valorDe);
   const maior = Math.max(1, ...valores);
   return (
     <>
+      <CardRecomendacao
+        recomendacao={recomendacao}
+        criterio={criterio}
+        podeViajar={clicavel}
+        aoIr={(slug) => automacao.viajar(slug)}
+      />
       <div class="controles">
         <div class="seg" role="group" aria-label="Ordenar por">
-          <button aria-pressed={criterio === 'lucro'} onClick={() => definirCriterio('lucro')}>
-            Lucro/h
-          </button>
-          <button aria-pressed={criterio === 'xp'} onClick={() => definirCriterio('xp')}>
+          <button aria-pressed={criterio === 'xp'} onClick={() => definir({ huntsCriterio: 'xp' })}>
             XP/h
+          </button>
+          <button
+            aria-pressed={criterio === 'lucro'}
+            onClick={() => definir({ huntsCriterio: 'lucro' })}
+          >
+            Lucro/h
           </button>
         </div>
         <label>
           <input
             type="checkbox"
             checked={ocultarAltas}
-            onChange={(e) => definirOcultar((e.target as HTMLInputElement).checked)}
+            onChange={(e) =>
+              definir({ huntsAteNivelAtivo: (e.target as HTMLInputElement).checked })
+            }
           />
           só as liberadas
           {modelo.nivelTreinador !== null ? ` (treinador nv ${numero(modelo.nivelTreinador)})` : ''}
         </label>
-        <label>
-          Base
-          <select
-            aria-label="Base do ranking"
-            value={base}
-            onChange={(e) =>
-              definir({ huntsBase: (e.target as HTMLSelectElement).value as BaseRanking })
-            }
-          >
-            <option value="simulacao">Simulação de agora</option>
-            <option value="medido">Medido (histórico)</option>
-            <option value="projecao">Projeção do histórico</option>
-          </select>
-        </label>
-        <label>
-          <input
-            type="checkbox"
-            checked={comBonus}
-            onChange={(e) => definir({ huntsComBonus: (e.target as HTMLInputElement).checked })}
-          />
-          simular com bônus ativos atualmente
-        </label>
       </div>
-      {comBonus ? (
-        <p class="dica">
-          Com os bônus de agora
-          {ranking.multiplicadores.ativos.length
-            ? `: ${ranking.multiplicadores.ativos.map(textoBonus).join(' · ')}`
-            : ' (nenhum ativo)'}
-          , e o dia sazonal nas hunts simuladas.
-        </p>
-      ) : (
+      <details
+        class="avancado"
+        open={filtros.huntsAvancado}
+        onToggle={(e) => {
+          const aberto = (e.currentTarget as HTMLDetailsElement).open;
+          if (aberto !== filtros.huntsAvancado) definir({ huntsAvancado: aberto });
+        }}
+      >
+        <summary>
+          Avançado · {ROTULO_FONTE_HUNTS[fonte].replace(' (recomendado)', '')} ·{' '}
+          {comBonus ? 'com bônus de agora' : 'sem bônus'}
+        </summary>
+        <div class="controles">
+          <label>
+            Base
+            <select
+              aria-label="Base do ranking"
+              value={fonte}
+              onChange={(e) =>
+                definir({ huntsFonte: (e.target as HTMLSelectElement).value as FonteHunts })
+              }
+            >
+              {(Object.keys(ROTULO_FONTE_HUNTS) as FonteHunts[]).map((f) => (
+                <option key={f} value={f}>
+                  {ROTULO_FONTE_HUNTS[f]}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            <input
+              type="checkbox"
+              checked={comBonus}
+              onChange={(e) => definir({ huntsComBonus: (e.target as HTMLInputElement).checked })}
+            />
+            simular com bônus ativos atualmente
+          </label>
+        </div>
         <p class="muted">
-          Valores crus: sem VIP, boosts, guild e eventos, e sem o efeito do dia sazonal nas hunts
-          simuladas. Nas linhas reais, o XP medido é dividido pelos bônus que você tinha em cada
-          sessão.
+          A estimativa combinada junta a simulação de agora com a projeção do seu histórico, pesando
+          pelo tempo medido em cada hunt. Passe o mouse no valor para ver cada fonte.
         </p>
-      )}
-      {criterio === 'xp' && modelo.farm && modelo.farm.pctXpShare > 0 ? (
-        <p class="dica">
-          XP Share ativo (+{numero(Math.round(modelo.farm.pctXpShare * 100))}%): &quot;time&quot; é
-          o XP do ativo somado ao que vai para os postos das casas e para o Exp. Share. A ordem
-          continua pelo XP do ativo.
+        {comBonus ? (
+          <p class="muted">
+            Com os bônus de agora
+            {ranking.multiplicadores.ativos.length
+              ? `: ${ranking.multiplicadores.ativos.map(textoBonus).join(' · ')}`
+              : ' (nenhum ativo)'}
+            , e o dia sazonal nas hunts simuladas.
+          </p>
+        ) : (
+          <p class="muted">
+            Valores crus: sem VIP, boosts, guild e eventos, e sem o efeito do dia sazonal nas hunts
+            simuladas. Nas linhas reais, o XP medido é dividido pelos bônus que você tinha em cada
+            sessão.
+          </p>
+        )}
+        {criterio === 'xp' && modelo.farm && modelo.farm.pctXpShare > 0 ? (
+          <p class="muted">
+            XP Share ativo (+{numero(Math.round(modelo.farm.pctXpShare * 100))}%): &quot;time&quot;
+            é o XP do ativo somado ao que vai para os postos das casas e para o Exp. Share.
+          </p>
+        ) : null}
+        <p class="muted">
+          {ranking.calibracao
+            ? `Simulação ajustada pelo seu ritmo real (${numero(Math.round(ranking.calibracao.fator * 100))}% do simulado).`
+            : 'Cace 5 min para calibrar a simulação com o seu ritmo real.'}
         </p>
-      ) : null}
+      </details>
       {ocultarAltas && modelo.nivelTreinador === null ? (
         <p class="aviso">
           O nível do treinador ainda não foi identificado; mostrando todas as hunts.
         </p>
       ) : null}
-      {ranking.linhas.some((l) => l.fonte === 'simulado') ? (
-        <p class="muted">
-          Hunts simuladas para agora pela força do seu pokémon ativo (nível, stats, golpes, tipos,
-          HP dos selvagens, dia sazonal e Shield do Novato)
-          {ranking.calibracao
-            ? `, ajustadas pelo seu ritmo real (${numero(Math.round(ranking.calibracao.fator * 100))}% do simulado).`
-            : '. Cace 5 min para calibrar com o seu ritmo real.'}
-        </p>
-      ) : ranking.fatorEficiencia === null ? (
-        <p class="muted">
-          Sem hunts medidas ainda: os valores são o teto teórico do jogo. Cace pelo menos 15 min
-          numa hunt para calibrar.
-        </p>
-      ) : (
-        <p class="muted">
-          Estimativas calibradas pelo seu ritmo real ({fracao(ranking.fatorEficiencia * 100)}% do
-          teto teórico).
-        </p>
-      )}
-      <table>
+      <table class="tabela-hunts">
         <thead>
           <tr>
             <th>Hunt</th>
@@ -302,128 +355,81 @@ function AbaHunts({ modelo, automacao }: { modelo: Modelo; automacao: AcoesAutom
           </tr>
         </thead>
         <tbody>
-          {linhas.map((l) => (
-            <tr
-              key={l.slug}
-              class={[
-                modelo.sessao?.huntSlug === l.slug ? 'linha-atual' : '',
-                auto.viagem?.alvo === l.slug ? 'linha-destino' : '',
-                clicavel ? 'linha-clicavel' : '',
-              ]
-                .filter(Boolean)
-                .join(' ')}
-              title={clicavel ? 'Clique para viajar para esta hunt' : undefined}
-              onClick={clicavel ? () => automacao.viajar(l.slug) : undefined}
-            >
-              <td>
-                {l.nome} <span class="muted">nv {numero(l.nivel)}</span>
-                {auto.viagem?.alvo === l.slug ? (
-                  <span class="selo-auto"> · indo ({numero(auto.viagem.tentativas)})</span>
-                ) : null}
-                <br />
-                <span class={`selo ${l.fonte}`}>{ROTULO_FONTE[l.fonte]}</span>
-                {l.melhorPokemon ? (
-                  <span class="muted">
-                    {' '}
-                    · melhor: {l.melhorPokemon.nome ?? l.melhorPokemon.nick}
+          {linhas.map((l) => {
+            const v = valorDe(l);
+            const nota = v < 0 ? 0 : notaPercentil(v, valores);
+            const est = estimar(l, comBonus, criterio);
+            const delta =
+              valorAtual !== null && valorAtual > 0 && l.slug !== huntAtual
+                ? v / valorAtual - 1
+                : null;
+            const vals = valoresDe(l);
+            return (
+              <tr
+                key={l.slug}
+                class={[
+                  l.slug === huntAtual ? 'linha-atual' : '',
+                  auto.viagem?.alvo === l.slug ? 'linha-destino' : '',
+                  clicavel ? 'linha-clicavel' : '',
+                ]
+                  .filter(Boolean)
+                  .join(' ')}
+                title={clicavel ? 'Clique para viajar para esta hunt' : undefined}
+                onClick={clicavel ? () => automacao.viajar(l.slug) : undefined}
+              >
+                <td>
+                  <b>{l.nome}</b> <span class="muted">nv {numero(l.nivel)}</span>
+                  {l.slug === huntAtual ? <span class="selo neutro">você está aqui</span> : null}
+                  {auto.viagem?.alvo === l.slug ? (
+                    <span class="selo-auto"> · indo ({numero(auto.viagem.tentativas)})</span>
+                  ) : null}
+                  <span class="muted linha-2">
+                    {l.melhorPokemon ? (l.melhorPokemon.nome ?? l.melhorPokemon.nick ?? '') : ''}
+                    {l.simulacao
+                      ? ` · ${fracao(l.simulacao.acoesPorAbate)} ${l.simulacao.acoesPorAbate <= 1.5 ? 'golpe' : 'golpes'}`
+                      : ''}
+                    {est.msMedido > 0 ? ` · ${duracao(est.msMedido)} medidos` : ' · sem histórico'}
+                    {l.medido?.diaSazonalDiferente ? (
+                      <>
+                        {' · em dia '}
+                        {l.medido.diaSazonalDiferente.map((t) => (
+                          <IconeTipo key={t} tipo={t} />
+                        ))}
+                      </>
+                    ) : null}
                   </span>
-                ) : null}
-                {l.diaSazonalDiferente ? (
-                  <span class="muted">
-                    {' '}
-                    · medido em dia{' '}
-                    {l.diaSazonalDiferente.map((t) => (
-                      <IconeTipo key={t} tipo={t} />
-                    ))}
+                </td>
+                <td class="num celula-valor" title={fontesDe(l)}>
+                  <Valor nota={nota} titulo={`${numero(v)} · ${fontesDe(l)}`}>
+                    {curto(v)}
+                    {criterio === 'lucro' && vals.lucroH === null ? '*' : ''}
+                  </Valor>
+                  <Barra fracao={v / maior} nota={nota} />
+                  <span class="muted sub-valor">
+                    {delta !== null ? (
+                      <span class={delta > 0 ? 'delta-mais' : 'delta-menos'}>
+                        {textoGanho(delta)}
+                      </span>
+                    ) : null}
+                    {delta !== null ? ' · ' : ''}
+                    <span
+                      class={`conf conf-${est.confianca}`}
+                      title={ROTULO_CONFIANCA[est.confianca]}
+                    >
+                      {ROTULO_CONFIANCA[est.confianca].replace('confiança ', '')}
+                    </span>
+                    {criterio === 'xp' && vals.xpTimeH > v ? ` · time ${curto(vals.xpTimeH)}` : ''}
                   </span>
-                ) : null}
-                {l.simulacao ? (
-                  <span class="muted">
-                    {' '}
-                    · {fracao(l.simulacao.tAbateS)} s/abate ({fracao(l.simulacao.acoesPorAbate)}{' '}
-                    golpes)
-                  </span>
-                ) : null}
-                {base !== 'simulacao' && l.fonte === 'simulado' ? (
-                  <>
-                    <br />
-                    <span class="muted">simulado: {curto(valorEm(l, 'simulacao'))}</span>
-                  </>
-                ) : null}
-                {base !== 'medido' && l.medido && l.fonte === 'simulado' ? (
-                  <>
-                    <br />
-                    <span class="muted medido">
-                      medido: {curto(valorEm(l, 'medido'))} em {duracao(l.medido.msAtivo)}
-                      {l.medido.fonte === 'real-pouca-amostra' ? ' (pouca amostra)' : ''}
-                      {l.medido.diaSazonalDiferente ? (
-                        <>
-                          {' · em dia '}
-                          {l.medido.diaSazonalDiferente.map((t) => (
-                            <IconeTipo key={t} tipo={t} />
-                          ))}
-                        </>
-                      ) : null}
-                    </span>
-                  </>
-                ) : null}
-                {base !== 'projecao' && l.projecao ? (
-                  <>
-                    <br />
-                    <span class="muted">
-                      projeção do histórico: {curto(valorEm(l, 'projecao'))}
-                      {l.projecao.reconstruidas ? ' (reconstruída)' : ''}
-                    </span>
-                  </>
-                ) : null}
-                {base === 'medido' && l.medido ? (
-                  <>
-                    <br />
-                    <span class="muted">
-                      {duracao(l.medido.msAtivo)} medidos
-                      {l.medido.fonte === 'real-pouca-amostra' ? ' (pouca amostra)' : ''}
-                    </span>
-                  </>
-                ) : null}
-                {base === 'projecao' && l.projecao ? (
-                  <>
-                    <br />
-                    <span class="muted">
-                      de {numero(l.projecao.sessoes)}{' '}
-                      {l.projecao.sessoes === 1 ? 'sessão' : 'sessões'} (
-                      {duracao(l.projecao.msAtivo)})
-                      {l.projecao.reconstruidas ? ', com ficha reconstruída' : ''}
-                    </span>
-                  </>
-                ) : null}
-              </td>
-              <td class="num celula-valor">
-                <Valor
-                  nota={valorDe(l) < 0 ? 0 : notaPercentil(valorDe(l), valores)}
-                  titulo={numero(valorDe(l))}
-                >
-                  {curto(valorDe(l))}
-                  {criterio === 'lucro' && lucroDe(l) === null ? '*' : ''}
-                </Valor>
-
-                <Barra
-                  fracao={valorDe(l) / maior}
-                  nota={valorDe(l) < 0 ? 0 : notaPercentil(valorDe(l), valores)}
-                />
-                {criterio === 'xp' && timeDe(l) > valorDe(l) ? (
-                  <span class="muted sub-valor" title="XP do ativo somado ao XP Share">
-                    time {curto(timeDe(l))}
-                  </span>
-                ) : null}
-              </td>
-              <td>
-                <SeloTipo c={l.tipo.classificacao} perigo={l.tipo.perigo} />
-              </td>
-            </tr>
-          ))}
+                </td>
+                <td>
+                  <SeloTipo c={l.tipo.classificacao} perigo={l.tipo.perigo} />
+                </td>
+              </tr>
+            );
+          })}
         </tbody>
       </table>
-      {criterio === 'lucro' && linhas.some((l) => l.lucroH === null) ? (
+      {criterio === 'lucro' && linhas.some((l) => valoresDe(l).lucroH === null) ? (
         <p class="muted">* gold bruto: sem dados de consumo para descontar ainda.</p>
       ) : null}
     </>
@@ -704,6 +710,7 @@ export function Painel({ app, acoes }: { app: Aplicacao; acoes: AcoesPainel }) {
   const modelo = usarModelo(app);
   const [inicial] = useState(() => acoes.preferencias());
   const [aberto, definirAberto] = useState(false);
+  const [menuMais, definirMenuMais] = useState(false);
   const [aba, definirAbaEstado] = useState<Aba>(inicial.aba);
   const [minimizado, definirMinimizadoEstado] = useState(inicial.minimizado);
   const [tamanho, definirTamanhoEstado] = useState(inicial.tamanho);
@@ -816,10 +823,20 @@ export function Painel({ app, acoes }: { app: Aplicacao; acoes: AcoesPainel }) {
               {minimizado ? '+' : '–'}
             </button>
           </div>
+          <FaixaResumo
+            modelo={modelo}
+            meta={metaDoTreinador(modelo, filtros.metas)}
+            recomendacao={recomendacaoDo(modelo, acoes.automacao.preferencias())}
+            aoAbrir={() => {
+              definirMenuMais(false);
+              if (minimizado) definirMinimizado(false);
+              definirAba('sessao');
+            }}
+          />
           {minimizado ? null : (
             <>
               <div class="abas" role="tablist">
-                {ABAS.map(([id, rotulo]) => (
+                {ABAS_PRINCIPAIS.map(([id, rotulo]) => (
                   <button
                     key={id}
                     role="tab"
@@ -829,8 +846,34 @@ export function Painel({ app, acoes }: { app: Aplicacao; acoes: AcoesPainel }) {
                     {rotulo}
                   </button>
                 ))}
+                <span class="mais">
+                  <button
+                    class="botao-mais"
+                    aria-haspopup="true"
+                    aria-expanded={menuMais}
+                    aria-selected={ABAS_MAIS.some(([id]) => id === aba)}
+                    onClick={() => definirMenuMais(!menuMais)}
+                  >
+                    {ABAS_MAIS.find(([id]) => id === aba)?.[1] ?? 'Mais'} ▾
+                  </button>
+                  <div class={`menu-mais${menuMais ? ' aberto' : ''}`} role="menu">
+                    {ABAS_MAIS.map(([id, rotulo]) => (
+                      <button
+                        key={id}
+                        role="tab"
+                        aria-selected={aba === id}
+                        onClick={() => {
+                          definirAba(id);
+                          definirMenuMais(false);
+                        }}
+                      >
+                        {rotulo}
+                      </button>
+                    ))}
+                  </div>
+                </span>
               </div>
-              <div class="conteudo">
+              <div class="conteudo" onClick={() => definirMenuMais(false)}>
                 {avisarSazonal && modelo.sazonal ? (
                   <AvisoSazonal
                     sazonal={modelo.sazonal}
@@ -857,6 +900,7 @@ export function Painel({ app, acoes }: { app: Aplicacao; acoes: AcoesPainel }) {
                     sessao={modelo.sessao}
                     sazonal={modelo.sazonal}
                     farm={modelo.farm}
+                    meta={metaDoTreinador(modelo, filtros.metas)}
                     aoVerNoTime={(id) => {
                       definirFiltros({ timePokemon: id });
                       definirAba('time');

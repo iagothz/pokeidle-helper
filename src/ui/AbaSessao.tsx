@@ -12,6 +12,8 @@ import {
   type NotaDinamica,
 } from './tons';
 import { IconeTipo, Kpi, Metrica, SeloTipo, Valor, explicar } from './visual';
+import { comMeta, usarFiltros } from './filtros';
+import type { MetaResumo } from './Resumo';
 
 const AMOSTRA_PARA_COMPARAR_MS = 2 * 60_000;
 
@@ -148,7 +150,36 @@ function Alertas({ sessao, nomeAtivo }: { sessao: ModeloSessao; nomeAtivo: strin
   );
 }
 
-function Placar({ sessao }: { sessao: ModeloSessao }) {
+function CardMeta({ meta }: { meta: MetaResumo | null }) {
+  const { filtros, definir } = usarFiltros();
+  const salvo = filtros.metas['Treinador'];
+  const definirAlvo = (texto: string) => {
+    const n = Number(texto);
+    const valido = texto !== '' && Number.isInteger(n) && n > 0 && n <= 1_000_000;
+    definir({ metas: comMeta(filtros.metas, 'Treinador', valido ? n : null) });
+  };
+  return (
+    <div class="kpi kpi-meta">
+      <span class="kpi-rotulo">Meta do treinador</span>
+      <strong class="kpi-valor">{meta?.msAte != null ? `~${duracao(meta.msAte)}` : '—'}</strong>
+      <span class="kpi-detalhe">
+        até o nv{' '}
+        <input
+          class="campo-meta"
+          type="number"
+          min={1}
+          aria-label="Nível-alvo do treinador"
+          placeholder={meta ? String(meta.nivel) : 'nível'}
+          value={salvo !== undefined ? String(salvo) : ''}
+          onChange={(e) => definirAlvo((e.target as HTMLInputElement).value)}
+        />
+        {meta && !meta.definida ? ' (próximo)' : ''}
+      </span>
+    </div>
+  );
+}
+
+function Placar({ sessao, meta }: { sessao: ModeloSessao; meta: MetaResumo | null }) {
   const t = sessao.taxas;
   const lucro = dinamico(sessao, t.lucroLiquidoH, 'lucro');
   const xp = dinamico(sessao, t.xpPokemonH, 'xp');
@@ -176,6 +207,7 @@ function Placar({ sessao }: { sessao: ModeloSessao }) {
         nota={notaAuto}
         detalhe={limite ? `acaba: ${limite.nome}` : 'medindo consumo'}
       />
+      <CardMeta meta={meta} />
     </div>
   );
 }
@@ -355,13 +387,16 @@ export function AbaSessao({
   sessao,
   sazonal = null,
   farm = null,
+  meta = null,
   aoVerNoTime,
 }: {
   sessao: ModeloSessao | null;
   sazonal?: ModeloSazonal | null;
   farm?: ModeloFarm | null;
+  meta?: MetaResumo | null;
   aoVerNoTime?: (id: string) => void;
 }) {
+  const { filtros, definir } = usarFiltros();
   const dica = sazonal ? <DicaDoTipo sazonal={sazonal} aoVerNoTime={aoVerNoTime} /> : null;
   if (!sessao)
     return (
@@ -385,69 +420,79 @@ export function AbaSessao({
       {dica}
       <LinhaFarm farm={farm} />
       <Alertas sessao={sessao} nomeAtivo={nomeAtivo} />
-      <Placar sessao={sessao} />
-      <Grade sessao={sessao} />
-      <PainelTempo sessao={sessao} />
-      <PainelMetas
-        metas={sessao.metas}
-        nomeAtivo={sessao.ativo?.nome ?? sessao.ativo?.nick ?? 'Pokémon ativo'}
-      />
-      {sessao.tipo ? (
-        <p>
-          Tipo do ativo nesta hunt:{' '}
-          <SeloTipo c={sessao.tipo.classificacao} perigo={sessao.tipo.perigo} />
-        </p>
-      ) : null}
-      {sessao.consumidos.length ? (
-        <table>
-          <thead>
-            <tr>
-              <th>Consumível</th>
-              <th class="num">Qtd</th>
-              <th class="num">Custo</th>
-            </tr>
-          </thead>
-          <tbody>
-            {sessao.consumidos.map((c) => (
-              <tr key={c.nome}>
-                <td>{c.nome}</td>
-                <td class="num">{numero(c.qtd)}</td>
-                <td class="num">{numero(c.custo)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      ) : (
-        <p class="muted">Nenhum consumível usado nesta sessão.</p>
-      )}
-      <PainelAutonomia autonomia={sessao.autonomia} />
-      {sessao.drops.length ? (
-        <>
+      <Placar sessao={sessao} meta={meta} />
+      <details
+        class="detalhes-sessao"
+        open={filtros.sessaoDetalhes}
+        onToggle={(e) => {
+          const aberto = (e.currentTarget as HTMLDetailsElement).open;
+          if (aberto !== filtros.sessaoDetalhes) definir({ sessaoDetalhes: aberto });
+        }}
+      >
+        <summary>Detalhes da sessão</summary>
+        <Grade sessao={sessao} />
+        <PainelTempo sessao={sessao} />
+        <PainelMetas
+          metas={sessao.metas}
+          nomeAtivo={sessao.ativo?.nome ?? sessao.ativo?.nick ?? 'Pokémon ativo'}
+        />
+        {sessao.tipo ? (
+          <p>
+            Tipo do ativo nesta hunt:{' '}
+            <SeloTipo c={sessao.tipo.classificacao} perigo={sessao.tipo.perigo} />
+          </p>
+        ) : null}
+        {sessao.consumidos.length ? (
           <table>
             <thead>
               <tr>
-                <th>Drop</th>
+                <th>Consumível</th>
                 <th class="num">Qtd</th>
-                <th class="num">1 a cada</th>
+                <th class="num">Custo</th>
               </tr>
             </thead>
             <tbody>
-              {sessao.drops.map((d) => (
-                <tr key={d.nome}>
-                  <td>{d.nome}</td>
-                  <td class="num">{numero(d.qtd)}</td>
-                  <td class="num">
-                    {d.aCadaAbates !== null ? `${numero(Math.round(d.aCadaAbates))} abates` : '—'}
-                  </td>
+              {sessao.consumidos.map((c) => (
+                <tr key={c.nome}>
+                  <td>{c.nome}</td>
+                  <td class="num">{numero(c.qtd)}</td>
+                  <td class="num">{numero(c.custo)}</td>
                 </tr>
               ))}
             </tbody>
           </table>
-          <p class="muted">
-            Desde 15/10/2026 o NPC não compra esses itens: só valem no Mercado da comunidade.
-          </p>
-        </>
-      ) : null}
+        ) : (
+          <p class="muted">Nenhum consumível usado nesta sessão.</p>
+        )}
+        <PainelAutonomia autonomia={sessao.autonomia} />
+        {sessao.drops.length ? (
+          <>
+            <table>
+              <thead>
+                <tr>
+                  <th>Drop</th>
+                  <th class="num">Qtd</th>
+                  <th class="num">1 a cada</th>
+                </tr>
+              </thead>
+              <tbody>
+                {sessao.drops.map((d) => (
+                  <tr key={d.nome}>
+                    <td>{d.nome}</td>
+                    <td class="num">{numero(d.qtd)}</td>
+                    <td class="num">
+                      {d.aCadaAbates !== null ? `${numero(Math.round(d.aCadaAbates))} abates` : '—'}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <p class="muted">
+              Desde 15/10/2026 o NPC não compra esses itens: só valem no Mercado da comunidade.
+            </p>
+          </>
+        ) : null}
+      </details>
     </>
   );
 }

@@ -5,6 +5,24 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Não lançado]
 
+## [0.20.0] - 2026-11-28
+
+O helper passa a dizer onde farmar, em vez de deixar a decisão com você.
+
+### Adicionado
+
+- **Recomendação de hunt** no topo da aba Hunts: "Vá para X: ~36 mi XP/h, +9% sobre a sua hunt atual", com o motivo (golpes por abate, horas medidas, se o histórico e a simulação concordam), a confiança e o botão **Ir agora**. Se você já está na melhor hunt, ou se a diferença é menor que a margem da rotação, o card diz isso.
+- **Estimativa única por hunt:** junta a simulação de agora com a projeção do seu histórico, pesando pelo tempo medido (projeção com peso `tempo ÷ (tempo + 2h)`), e mostra a confiança (alta, média ou baixa). A rotação automática usa a mesma estimativa.
+- **Faixa de resumo** fixa abaixo do cabeçalho, em todas as abas e com o painel minimizado: XP/h, lucro/h, autonomia, tempo até a meta do treinador e a hunt recomendada quando vale trocar. Clicar nela abre a aba Sessão.
+- **Card "Meta do treinador"** na aba Sessão, com o nível-alvo editável ali mesmo (o mesmo da aba Progresso).
+
+### Alterado
+
+- Aba Hunts: cada hunt ocupa duas linhas, com o valor, a diferença para a sua hunt atual e a confiança; as fontes (simulado, medido, projeção) aparecem ao passar o mouse no valor. O seletor de base, a caixa de bônus e as explicações ficam em **Avançado**, recolhido.
+- Aba Sessão: os quatro cards principais ficam no topo e o resto (métricas, tempo, consumíveis, autonomia por item, drops) vai para **Detalhes da sessão**, recolhível. O estado fica salvo.
+- Navegação: Sessão, Hunts, Progresso e Time ficam visíveis; Economia, Drops, Histórico, Automação e Opções vão para o menu **Mais ▾**.
+- Drops: na visão por item, as hunts da Outland viram um grupo que abre, com a melhor delas no resumo; as hunts liberadas aparecem primeiro.
+
 ## [0.19.0] - 2026-11-28
 
 ### Conferido

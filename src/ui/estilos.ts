@@ -25,7 +25,44 @@ export const ESTILOS = `
 .botao-janela { background: var(--fundo-3); color: var(--texto); border: 1px solid var(--linha); border-radius: 6px; width: 24px; height: 24px;
   cursor: pointer; font-weight: 700; line-height: 1; }
 .botao-janela:disabled { opacity: .35; cursor: default; }
-.abas { display: flex; flex-wrap: wrap; gap: 4px; padding: 8px 12px 0; }
+.faixa-resumo { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: flex-end; width: 100%; padding: 7px 12px;
+  background: var(--fundo-2); border: none; border-bottom: 1px solid var(--linha); color: var(--texto); cursor: pointer; text-align: left; font: inherit; }
+.faixa-resumo:hover { background: var(--fundo-3); }
+.resumo-item { display: flex; flex-direction: column; min-width: 0; }
+.resumo-item small { color: var(--texto-2); font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .3px; }
+.resumo-item b { font-size: 14px; font-weight: 800; white-space: nowrap; }
+.resumo-dica b { color: var(--bom); }
+.card-rec { border-radius: 10px; padding: 10px 12px; margin: 8px 0; background: var(--fundo-2); border: 1px solid var(--linha); border-left: 4px solid var(--texto-3); }
+.card-rec.trocar { border-left-color: var(--bom); }
+.card-rec.ficar { border-left-color: var(--info); }
+.card-rec.vazio { color: var(--texto-2); }
+.card-rec-topo { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+.card-rec-titulo { font-size: 14px; font-weight: 800; }
+.card-rec-valores { margin-top: 3px; font-size: 12.5px; display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.card-rec-motivos { margin-top: 5px; color: var(--texto-2); font-size: 11.5px; }
+.acao.primaria { background: var(--bom); color: var(--fundo); border-color: var(--bom); font-weight: 800; white-space: nowrap; }
+.acao.primaria:disabled { opacity: .5; cursor: not-allowed; }
+.selo.conf-alta { background: var(--bom-fundo); color: var(--bom); }
+.selo.conf-media { background: var(--alerta-fundo); color: var(--alerta); }
+.selo.conf-baixa { background: var(--fundo-3); color: var(--texto-2); }
+.grupo-outland summary { cursor: pointer; padding: 2px 0; }
+.grupo-outland details table { margin-top: 4px; }
+.avancado { margin: 4px 0 8px; border: 1px solid var(--fundo-3); border-radius: 8px; padding: 4px 8px; }
+.avancado summary { cursor: pointer; color: var(--texto-2); font-size: 11.5px; padding: 2px 0; }
+.avancado[open] summary { margin-bottom: 4px; }
+.linha-2 { display: block; font-size: 11px; margin-top: 1px; }
+.tabela-hunts td { padding-top: 5px; padding-bottom: 5px; }
+.delta-mais { color: var(--bom); font-weight: 700; }
+.delta-menos { color: var(--ruim); }
+.conf { font-weight: 700; }
+.conf-alta { color: var(--bom); } .conf-media { color: var(--alerta); } .conf-baixa { color: var(--texto-3); }
+.abas { display: flex; flex-wrap: wrap; gap: 4px; padding: 8px 12px 0; position: relative; }
+.botao-mais[aria-selected="true"] { background: var(--texto); color: var(--fundo); border-color: var(--texto); }
+.mais { position: relative; display: inline-flex; }
+.menu-mais { display: none; position: absolute; top: calc(100% + 4px); left: 0; z-index: 5; flex-direction: column; gap: 2px; padding: 4px;
+  background: var(--fundo); border: 1px solid var(--linha); border-radius: 8px; box-shadow: 0 8px 24px rgba(0, 0, 0, .45); min-width: 140px; }
+.menu-mais.aberto { display: flex; }
+.menu-mais button { text-align: left; }
 .abas button, .acao, .seg button { background: var(--fundo-2); color: var(--texto-2); border: 1px solid var(--linha); border-radius: 7px;
   padding: 5px 10px; cursor: pointer; font-size: 12px; font-weight: 600; }
 .abas button:hover, .acao:hover, .seg button:hover { color: var(--texto); }
@@ -35,7 +72,10 @@ export const ESTILOS = `
 
 .forte { font-weight: 700; }
 
-.placar { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 8px 0; }
+.placar { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 6px; margin: 8px 0; }
+.campo-meta { width: 64px; background: var(--fundo-3); color: var(--texto); border: 1px solid var(--linha); border-radius: 5px; padding: 1px 4px; font: inherit; font-size: 11px; }
+.detalhes-sessao { margin-top: 6px; }
+.detalhes-sessao > summary { cursor: pointer; color: var(--texto-2); font-weight: 700; font-size: 11.5px; padding: 4px 0; }
 .kpi { background: var(--fundo-2); border-radius: 10px; padding: 8px 9px; border-top: 3px solid var(--linha); min-width: 0; }
 .kpi-rotulo { display: block; color: var(--texto-2); font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .4px; }
 .kpi-valor { display: block; font-size: 21px; font-weight: 800; line-height: 1.2; margin: 2px 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
