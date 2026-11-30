@@ -17,6 +17,7 @@ const TABELAS = [
 `;
 
 const jogo = CONFIG_PADRAO.jogo;
+const especiesSemFixture = jogo.assetsEspecies.length - 1;
 
 function fontes(falhar: string[] = []) {
   const json: Record<string, unknown> = {
@@ -44,7 +45,7 @@ describe('carregarCatalogos', () => {
     expect(especies.obter(69)?.golpes.map((g) => g.nome)).toEqual(['Power Whip']);
     expect(itens.obter(11)?.name).toBe('Potion');
     expect(memoria.entradas.some((e) => e.msg === 'Catálogos carregados')).toBe(true);
-    expect(memoria.entradas.filter((e) => e.nivel === 'WARN').length).toBe(2);
+    expect(memoria.entradas.filter((e) => e.nivel === 'WARN').length).toBe(especiesSemFixture);
   });
 
   it('segue com o que conseguiu baixar quando um asset falha', async () => {
@@ -55,6 +56,6 @@ describe('carregarCatalogos', () => {
       log,
     );
     expect(especies.obter(69)?.golpes.map((g) => g.nome)).toEqual(['Vine Whip', 'Poison Powder']);
-    expect(memoria.entradas.filter((e) => e.nivel === 'WARN').length).toBe(4);
+    expect(memoria.entradas.filter((e) => e.nivel === 'WARN').length).toBe(especiesSemFixture + 2);
   });
 });

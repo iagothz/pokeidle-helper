@@ -53,12 +53,21 @@ export const esquemaOutlandTier = z.strictObject({
   tier: z.number().int().min(101).max(200),
 });
 
+export const esquemaTopCatchPedir = z.strictObject({ t: z.literal('topcatch.pedir') });
+
+export const esquemaRankingPedir = z.strictObject({
+  t: z.literal('ranking.pedir'),
+  aba: z.literal('capturas'),
+});
+
 export const esquemaComando = z.discriminatedUnion('t', [
   esquemaHuntSelect,
   esquemaAutoSet,
   esquemaShopBuy,
   esquemaTeamActive,
   esquemaOutlandTier,
+  esquemaTopCatchPedir,
+  esquemaRankingPedir,
 ]);
 
 export type Comando = z.infer<typeof esquemaComando>;
@@ -69,7 +78,14 @@ export const TIPOS_COMANDO: readonly TipoComando[] = [
   'shop.buy',
   'team.active',
   'outland.tier',
+  'topcatch.pedir',
+  'ranking.pedir',
 ];
+
+export const COMANDOS_DE_LEITURA: ReadonlySet<TipoComando> = new Set([
+  'topcatch.pedir',
+  'ranking.pedir',
+]);
 
 export const esquemaEnvelopeComando = z.strictObject({
   origem: z.literal(ORIGEM_COMANDO),

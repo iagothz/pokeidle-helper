@@ -1,4 +1,5 @@
 import {
+  COMANDOS_DE_LEITURA,
   ORIGEM_COMANDO,
   VERSAO_COMANDO,
   esquemaComando,
@@ -39,6 +40,10 @@ function resumir(c: Comando): string {
       return c.autoBallAteCapturar ? 'bola até capturar' : 'automações';
     case 'outland.tier':
       return `Outland ${c.tier - 100}`;
+    case 'topcatch.pedir':
+      return 'lista do Top Catch';
+    case 'ranking.pedir':
+      return 'ranking do Top Catch';
   }
 }
 
@@ -49,7 +54,7 @@ export class Emissor {
   constructor(private readonly o: OpcoesEmissor) {}
 
   enviar(comando: Comando, origem: string): boolean {
-    if (!this.o.ligado()) return false;
+    if (!this.o.ligado() && !COMANDOS_DE_LEITURA.has(comando.t)) return false;
     const valido = esquemaComando.safeParse(comando);
     if (!valido.success) {
       this.o.log.error('Comando fora do esquema não enviado', { t: comando.t, origem });

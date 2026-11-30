@@ -54,6 +54,7 @@ export function recomendacaoDo(
 
 export function textoGanho(ganho: number | null): string {
   if (ganho === null) return '';
+  if (ganho >= 9) return `×${numero(Math.round(1 + ganho))}`;
   const pct = Math.round(ganho * 100);
   return `${pct > 0 ? '+' : ''}${numero(pct)}%`;
 }
@@ -62,11 +63,13 @@ export function FaixaResumo({
   modelo,
   meta,
   recomendacao,
+  cacandoTopCatch = null,
   aoAbrir,
 }: {
   modelo: Modelo;
   meta: MetaResumo | null;
   recomendacao: Recomendacao | null;
+  cacandoTopCatch?: string | null;
   aoAbrir: () => void;
 }) {
   const s = modelo.sessao;
@@ -91,7 +94,12 @@ export function FaixaResumo({
         <small>{meta ? `nv ${numero(meta.nivel)}` : 'Meta'}</small>
         <b>{meta?.msAte != null ? `~${duracao(meta.msAte)}` : '—'}</b>
       </span>
-      {recomendacao?.vale ? (
+      {cacandoTopCatch ? (
+        <span class="resumo-item resumo-dica">
+          <small>Top Catch</small>
+          <b>caçando {cacandoTopCatch}</b>
+        </span>
+      ) : recomendacao?.vale ? (
         <span class="resumo-item resumo-dica">
           <small>Melhor hunt</small>
           <b>

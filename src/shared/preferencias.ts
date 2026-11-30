@@ -8,6 +8,8 @@ export const ABAS_PAINEL = [
   'economia',
   'hunts',
   'drops',
+  'topcatch',
+  'bestiario',
   'historico',
   'automacao',
   'opcoes',

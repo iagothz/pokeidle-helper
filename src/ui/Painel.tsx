@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
+import { Fragment } from 'preact';
 import type { RespostaBackup } from '../background/gravadorBackup';
 import type { Aplicacao, Modelo, ModeloSazonal, ResultadoImportacao } from '../content/aplicacao';
 import {
@@ -21,6 +22,9 @@ import { AbaSessao } from './AbaSessao';
 import { AbaProgresso } from './AbaProgresso';
 import { AbaTime } from './AbaTime';
 import { AbaDrops } from './AbaDrops';
+import { AbaTopCatch } from './AbaTopCatch';
+import { AbaBestiario } from './AbaBestiario';
+import { DetalheDaSessao } from './DetalheSessao';
 import {
   CardRecomendacao,
   FaixaResumo,
@@ -144,6 +148,8 @@ const ABAS_PRINCIPAIS: readonly (readonly [Aba, string])[] = [
 const ABAS_MAIS: readonly (readonly [Aba, string])[] = [
   ['economia', 'Economia'],
   ['drops', 'Drops'],
+  ['topcatch', 'Top Catch'],
+  ['bestiario', 'Bestiário'],
   ['historico', 'Histórico'],
   ['automacao', 'Automação'],
   ['opcoes', 'Opções'],
@@ -557,7 +563,9 @@ function AbaHistorico({ app }: { app: Aplicacao }) {
   const filtro = filtros.historicoHunt;
   const definirFiltro = (slug: string) => definir({ historicoHunt: slug });
   const [limite, definirLimite] = useState(PAGINA_HISTORICO);
+  const [aberta, definirAberta] = useState<string | null>(null);
   const h = app.historico(filtro || undefined, limite);
+  const detalhe = aberta ? app.detalheSessao(aberta) : null;
   const restantes = h.total - h.linhas.length;
   const xpsHistorico = h.linhas.map((l) => l.xpPokemonH);
   if (h.hunts.length === 0)
@@ -610,60 +618,96 @@ function AbaHistorico({ app }: { app: Aplicacao }) {
         </thead>
         <tbody>
           {h.linhas.map((l) => (
-            <tr key={l.id}>
-              <td>
-                {l.huntNome}
-                <br />
-                <span class="muted">
-                  {formatoData.format(l.inicio)} · {duracao(l.msAtivo)}
-                  {l.desmaios ? ` · ${numero(l.desmaios)} desmaios` : ''}
-                  {l.tipoSazonal ? (
+            <Fragment key={l.id}>
+              <tr
+                class={`linha-sessao${aberta === l.id ? ' aberta' : ''}`}
+                tabIndex={0}
+                aria-expanded={aberta === l.id}
+                title="Clique para ver os detalhes da sessão"
+                onClick={() => definirAberta(aberta === l.id ? null : l.id)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    definirAberta(aberta === l.id ? null : l.id);
+                  }
+                }}
+              >
+                <td>
+                  {l.huntNome}
+                  <br />
+                  <span class="muted">
+                    {formatoData.format(l.inicio)} · {duracao(l.msAtivo)}
+                    {l.desmaios ? ` · ${numero(l.desmaios)} desmaios` : ''}
+                    {l.tipoSazonal ? (
+                      <>
+                        {' · dia '}
+                        <IconeTipo tipo={l.tipoSazonal} />
+                      </>
+                    ) : null}
+                  </span>
+                  {l.shiny ? (
                     <>
-                      {' · dia '}
-                      <IconeTipo tipo={l.tipoSazonal} />
+                      {' '}
+                      <span
+                        class={`selo-shiny ${l.shiny}`}
+                        title={
+                          l.shiny === 'capturado'
+                            ? 'Capturou shiny nesta sessão'
+                            : 'Apareceu shiny nesta sessão, mas não foi capturado'
+                        }
+                      >
+                        ✨ shiny {l.shiny}
+                      </span>
                     </>
                   ) : null}
-                </span>
-                {l.bonus ? (
-                  <>
-                    <br />
-                    <span class="muted bonus-sessao">
-                      {l.bonus.length ? `bônus: ${l.bonus.join(' · ')}` : 'sem bônus'}
-                    </span>
-                  </>
-                ) : null}
-              </td>
-              <td class="num">
-                <Valor
-                  nota={notaPercentil(l.xpPokemonH, xpsHistorico)}
-                  titulo={numero(l.xpPokemonH)}
-                >
-                  {curto(l.xpPokemonH)}
-                </Valor>
-                {l.xpCruH !== null && Math.abs(l.xpCruH - l.xpPokemonH) > 1 ? (
-                  <span class="muted sub-valor" title="XP medido dividido pelos bônus da sessão">
-                    cru {curto(l.xpCruH)}
-                  </span>
-                ) : null}
-                {l.projecao ? (
-                  <span
-                    class="muted sub-valor"
-                    title="O que essa sessão renderia hoje, em XP cru, com o pokémon no nível atual e o dia sazonal de hoje"
+                  {l.bonus ? (
+                    <>
+                      <br />
+                      <span class="muted bonus-sessao">
+                        {l.bonus.length ? `bônus: ${l.bonus.join(' · ')}` : 'sem bônus'}
+                      </span>
+                    </>
+                  ) : null}
+                </td>
+                <td class="num">
+                  <Valor
+                    nota={notaPercentil(l.xpPokemonH, xpsHistorico)}
+                    titulo={numero(l.xpPokemonH)}
                   >
-                    hoje ~{curto(l.projecao.xpCruH)}
-                    {l.projecao.nivelEpoca !== null && l.projecao.nivelAgora !== null
-                      ? ` (nv ${numero(l.projecao.nivelEpoca)} → ${numero(l.projecao.nivelAgora)})`
-                      : ''}
-                    {l.projecao.reconstruida ? ' · reconstruída' : ''}
-                  </span>
-                ) : null}
-              </td>
-              <td class="num">
-                <Valor nota={notaSinal(l.lucroH)} titulo={numero(l.lucroH)}>
-                  {comSinal(l.lucroH)}
-                </Valor>
-              </td>
-            </tr>
+                    {curto(l.xpPokemonH)}
+                  </Valor>
+                  {l.xpCruH !== null && Math.abs(l.xpCruH - l.xpPokemonH) > 1 ? (
+                    <span class="muted sub-valor" title="XP medido dividido pelos bônus da sessão">
+                      cru {curto(l.xpCruH)}
+                    </span>
+                  ) : null}
+                  {l.projecao ? (
+                    <span
+                      class="muted sub-valor"
+                      title="O que essa sessão renderia hoje, em XP cru, com o pokémon no nível atual e o dia sazonal de hoje"
+                    >
+                      hoje ~{curto(l.projecao.xpCruH)}
+                      {l.projecao.nivelEpoca !== null && l.projecao.nivelAgora !== null
+                        ? ` (nv ${numero(l.projecao.nivelEpoca)} → ${numero(l.projecao.nivelAgora)})`
+                        : ''}
+                      {l.projecao.reconstruida ? ' · reconstruída' : ''}
+                    </span>
+                  ) : null}
+                </td>
+                <td class="num">
+                  <Valor nota={notaSinal(l.lucroH)} titulo={numero(l.lucroH)}>
+                    {comSinal(l.lucroH)}
+                  </Valor>
+                </td>
+              </tr>
+              {aberta === l.id && detalhe ? (
+                <tr class="linha-detalhe">
+                  <td colSpan={3}>
+                    <DetalheDaSessao d={detalhe} />
+                  </td>
+                </tr>
+              ) : null}
+            </Fragment>
           ))}
         </tbody>
       </table>
@@ -708,6 +752,10 @@ function AvisoSazonal({
 
 export function Painel({ app, acoes }: { app: Aplicacao; acoes: AcoesPainel }) {
   const modelo = usarModelo(app);
+  const auto = usarModeloAutomacao(acoes.automacao);
+  const caca = auto.topCatch;
+  const cacandoTopCatch =
+    caca && (caca.fase === 'indo' || caca.fase === 'cacando') ? (caca.alvo?.nome ?? null) : null;
   const [inicial] = useState(() => acoes.preferencias());
   const [aberto, definirAberto] = useState(false);
   const [menuMais, definirMenuMais] = useState(false);
@@ -827,6 +875,7 @@ export function Painel({ app, acoes }: { app: Aplicacao; acoes: AcoesPainel }) {
             modelo={modelo}
             meta={metaDoTreinador(modelo, filtros.metas)}
             recomendacao={recomendacaoDo(modelo, acoes.automacao.preferencias())}
+            cacandoTopCatch={cacandoTopCatch}
             aoAbrir={() => {
               definirMenuMais(false);
               if (minimizado) definirMinimizado(false);
@@ -915,6 +964,8 @@ export function Painel({ app, acoes }: { app: Aplicacao; acoes: AcoesPainel }) {
                     huntAtual={modelo.sessao?.huntSlug ?? null}
                   />
                 ) : null}
+                {aba === 'topcatch' ? <AbaTopCatch app={app} automacao={acoes.automacao} /> : null}
+                {aba === 'bestiario' ? <AbaBestiario app={app} /> : null}
                 {aba === 'automacao' ? <AbaAutomacao acoes={acoes.automacao} /> : null}
                 {aba === 'time' ? <AbaTime app={app} modelo={modelo} /> : null}
                 {aba === 'progresso' ? <AbaProgresso modelo={modelo} /> : null}

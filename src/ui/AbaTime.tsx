@@ -6,6 +6,7 @@ import { curto, duracao, fracao, numero } from './formatar';
 import { notaGolpes, notaResistencia, notaVsMelhor } from './tons';
 import { Barra, Valor } from './visual';
 import { usarFiltros } from './filtros';
+import { TimePorElementos } from './TimePorElementos';
 
 const nomeDe = (p: PokemonJogador) => p.nome ?? p.nick ?? `#${String(p.id)}`;
 
@@ -160,7 +161,12 @@ function MelhoresHunts({ app, time }: { app: Aplicacao; time: readonly PokemonJo
 export function AbaTime({ app, modelo }: { app: Aplicacao; modelo: Modelo }) {
   const t = modelo.time;
   if (!t)
-    return <p class="muted">Entre numa hunt para simular o seu time contra os selvagens dela.</p>;
+    return (
+      <>
+        <p class="muted">Entre numa hunt para simular o seu time contra os selvagens dela.</p>
+        <TimePorElementos app={app} />
+      </>
+    );
   const time = t.linhas.map((l) => l.pokemon);
   return (
     <>
@@ -197,6 +203,7 @@ export function AbaTime({ app, modelo }: { app: Aplicacao; modelo: Modelo }) {
         resiste a um selvagem sem poção.
       </p>
       <MelhoresHunts app={app} time={time} />
+      <TimePorElementos app={app} />
     </>
   );
 }

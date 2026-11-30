@@ -53,5 +53,7 @@ export function montarAcoesAutomacao(f: FontesAcoesAutomacao): AcoesAutomacao {
     viajar: (slug) => f.servico.viajar(slug),
     cancelarViagem: () => f.servico.cancelarViagem(),
     itensCompraveis: () => itensCompraveis(f.estado, f.itens),
+    pedirTopCatch: (ranking) => f.servico.pedirTopCatch(ranking),
+    pularHuntTopCatch: (slug) => f.servico.pularHuntTopCatch(slug),
   };
 }

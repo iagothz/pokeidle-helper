@@ -17,6 +17,7 @@ export interface LinhaHistorico {
   xpCruH: number | null;
   tipoSazonal: string | null;
   projecao: ProjecaoNoHistorico | null;
+  shiny: 'capturado' | 'avistado' | null;
 }
 
 export interface ProjecaoNoHistorico {
@@ -75,6 +76,7 @@ export function montarHistorico(
       xpCruH: s.bonus && s.bonus.xpPokemon > 0 ? t.xpPokemonH / s.bonus.xpPokemon : null,
       tipoSazonal: s.sazonal?.tipo ?? null,
       projecao: projetar?.(s) ?? null,
+      shiny: s.shinies > 0 ? 'capturado' : s.shiniesVistos > 0 ? 'avistado' : null,
     };
   });
   const total = taxasDe(agregar(filtradas), precos);

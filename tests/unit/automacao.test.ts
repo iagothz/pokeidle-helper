@@ -57,6 +57,18 @@ function contexto(j: Jogador | null = jogador()) {
 }
 
 describe('preferências de automação', () => {
+  it('limite do Top Catch aceita zero (nunca desistir)', () => {
+    expect(lerPreferenciasAutomacao({ topCatch: { ligado: true, limiteMin: 0 } }).topCatch).toEqual(
+      {
+        ligado: true,
+        limiteMin: 0,
+      },
+    );
+    expect(
+      lerPreferenciasAutomacao({ topCatch: { ligado: true, limiteMin: -1 } }).topCatch.limiteMin,
+    ).toBe(20);
+  });
+
   it('vêm desligadas por padrão e descartam regras inválidas', () => {
     expect(lerPreferenciasAutomacao(undefined)).toEqual(PREFERENCIAS_AUTOMACAO_PADRAO);
     const p = lerPreferenciasAutomacao({

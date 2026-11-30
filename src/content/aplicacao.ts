@@ -74,6 +74,24 @@ import {
   fatorGlobalCaptura,
 } from '../analysis/calibracaoCaptura';
 import { analisarCaptura } from '../analysis/economia';
+import { detalharSessao, type DetalheSessao } from '../analysis/detalheSessao';
+import { montarTimeElementos, type TimeElementos } from '../analysis/timeElementos';
+import { montarBestiario, type Bestiario } from '../analysis/bestiario';
+import {
+  RastreadorTopCatch,
+  fimDaSemana,
+  posicaoNoRanking,
+  proximoMarco,
+  type PosicaoTopCatch,
+  type PremioMarco,
+} from '../domain/topCatch';
+import { alvosTopCatch, especiesAlcancaveis, type AlvoTopCatch } from '../analysis/topCatch';
+import {
+  lerShinyDex,
+  shiniesDasSessoes,
+  shiniesNuncaCapturados,
+  type ShinyDaSessao,
+} from '../analysis/shinies';
 import { ouroPorAbate, xpDoNivel } from '../analysis/formulasJogo';
 import {
   chanceMediaDaBola,
@@ -211,6 +229,31 @@ export interface ReceptorNoProgresso {
   previsao: PrevisaoNivel | null;
 }
 
+export interface ModeloTopCatch {
+  semana: string;
+  n: number;
+  estreia: boolean;
+  fimMs: number;
+  proximo: { marco: number; faltam: number; premios: readonly PremioMarco[] } | null;
+  posicao: PosicaoTopCatch | null;
+  rankingEm: number | null;
+  listaConhecida: boolean;
+  alvos: (AlvoTopCatch & { nomes: string[] })[];
+  alcancaveis: number;
+  nivelTreinador: number | null;
+}
+
+export interface ShinyPendente {
+  speciesId: number;
+  nome: string;
+  vistos: number;
+}
+
+export interface ModeloShinies {
+  sessoes: (ShinyDaSessao & { especies: string[] })[];
+  nuncaCapturados: ShinyPendente[];
+}
+
 export interface ModeloDrops {
   tier: TierOutland | null;
   tiers: readonly TierOutland[];
@@ -293,6 +336,7 @@ export interface DependenciasAplicacao {
 
 export class Aplicacao {
   readonly rastreador: RastreadorSessao;
+  private readonly rastreadorTopCatch = new RastreadorTopCatch();
   private readonly sessoes = new Map<string, Sessao>();
   private readonly ouvintes = new Set<() => void>();
   private readonly avisos = new Set<string>();
@@ -352,15 +396,26 @@ export class Aplicacao {
     if (envelope.tipo === 'resultadoComando') return;
     this.ultimaMensagemEm = envelope.recebidoEm;
     const tipo = this.d.estado.aplicarMensagem(envelope.dados);
+    if (tipo === 'ignorada') this.receberTopCatch(envelope.dados, envelope.recebidoEm);
     if (tipo === 'batalha') {
-      this.rastreador.processarEventos(
-        (envelope.dados as { ev: unknown[] }).ev,
-        envelope.recebidoEm,
-      );
+      const eventos = (envelope.dados as { ev: unknown[] }).ev;
+      this.rastreador.processarEventos(eventos, envelope.recebidoEm);
+      for (const ev of eventos) this.rastreadorTopCatch.aoCapturaNova(ev, envelope.recebidoEm);
       this.registrarPokemonAtivo();
       this.notificar();
     }
     if (tipo === 'welcome') this.cacheRanking = null;
+  }
+
+  private receberTopCatch(dados: unknown, em: number): void {
+    const t = (dados as { t?: unknown } | null)?.t;
+    const mudou =
+      t === 'topCatch'
+        ? this.rastreadorTopCatch.aoResposta(dados, em)
+        : t === 'ranking'
+          ? this.rastreadorTopCatch.aoRanking(dados, em)
+          : false;
+    if (mudou) this.notificar();
   }
 
   private carimbarDiaSazonal() {
@@ -383,6 +438,10 @@ export class Aplicacao {
 
   private aoMudarEstado() {
     this.carimbarDiaSazonal();
+    this.rastreadorTopCatch.aoEstado(
+      this.d.estado.topCatchBruto,
+      this.ultimaMensagemEm ?? (this.d.agora ?? Date.now)(),
+    );
     const j = this.d.estado.jogador();
     if (j) {
       const slug = j.noCentro ? null : j.huntSlug;
@@ -1087,11 +1146,122 @@ export class Aplicacao {
     };
   }
 
+  semanaTopCatch(): string | null {
+    return this.rastreadorTopCatch.situacao()?.semana ?? null;
+  }
+
+  alvosTopCatch(pulados: ReadonlySet<string> = new Set()): AlvoTopCatch[] | null {
+    const s = this.rastreadorTopCatch.situacao();
+    if (!s?.especies) return null;
+    return alvosTopCatch(
+      this.d.estado.hunts,
+      this.d.estado.jogador()?.level ?? null,
+      s.especies,
+      pulados,
+    );
+  }
+
+  topCatch(): ModeloTopCatch | null {
+    this.rastreadorTopCatch.verificarVirada((this.d.agora ?? Date.now)());
+    const s = this.rastreadorTopCatch.situacao();
+    if (!s) return null;
+    const j = this.d.estado.jogador();
+    const nivel = j?.level ?? null;
+    const marco = proximoMarco(s.n);
+    const ranking = s.ranking?.semana === s.semana ? s.ranking : null;
+    return {
+      semana: s.semana,
+      n: s.n,
+      estreia: s.estreia,
+      fimMs: fimDaSemana(s.semana),
+      proximo: marco
+        ? { marco: marco.marco, faltam: marco.marco - s.n, premios: marco.premios }
+        : null,
+      posicao:
+        ranking && s.n > 0 ? posicaoNoRanking(s.n, ranking.linhas, j?.nick, nivel ?? 0) : null,
+      rankingEm: ranking?.em ?? null,
+      listaConhecida: s.especies !== null,
+      alvos: alvosTopCatch(this.d.estado.hunts, nivel, s.especies ?? new Set()).map((a) => ({
+        ...a,
+        nomes: a.faltam.map((id) => this.d.especies.obter(id)?.nome ?? `#${id}`),
+      })),
+      alcancaveis: especiesAlcancaveis(this.d.estado.hunts, nivel),
+      nivelTreinador: nivel,
+    };
+  }
+
+  shinies(): ModeloShinies {
+    const estado = this.d.estado;
+    const todas = new Map(this.sessoes);
+    const viva = this.sessaoAoVivo();
+    if (viva) todas.set(viva.id, viva);
+    const nome = (id: number) => this.d.especies.obter(id)?.nome ?? `#${id}`;
+    return {
+      sessoes: shiniesDasSessoes(todas.values()).map((s) => ({
+        ...s,
+        especies: (estado.huntPorSlug(s.huntSlug)?.especies ?? []).map((e) => nome(e.pokeId)),
+      })),
+      nuncaCapturados: shiniesNuncaCapturados(lerShinyDex(estado.pokedexBruto)).map((d) => ({
+        speciesId: d.speciesId,
+        nome: nome(d.speciesId),
+        vistos: d.vistos,
+      })),
+    };
+  }
+
   destinoFarm(item: string, escolha: EscolhaTier): DestinoFarm | null {
     const m = this.drops(escolha);
     const melhor = melhorHuntParaItem(item, m.linhas);
     if (!melhor) return null;
     return { slug: melhor.linha.slug, tier: melhor.linha.outland ? (m.tier?.tier ?? null) : null };
+  }
+
+  timeElementos(nivelMinimo = 0): TimeElementos | null {
+    const estado = this.d.estado;
+    const j = estado.jogador();
+    if (!j || !estado.recebeuWelcome) return null;
+    return montarTimeElementos({
+      pokemons: j.pokemons,
+      activeId: j.activeId,
+      catalogo: this.d.especies,
+      tabela: estado.tabelaTipos,
+      hunts: estado.hunts,
+      nivelTreinador: j.level ?? null,
+      nivelMinimo,
+    });
+  }
+
+  bestiario(): Bestiario | null {
+    const estado = this.d.estado;
+    if (!estado.recebeuWelcome) return null;
+    const sessoes = new Map(this.sessoes);
+    const viva = this.sessaoAoVivo();
+    if (viva) sessoes.set(viva.id, viva);
+    return montarBestiario({
+      hunts: estado.hunts,
+      catalogo: this.d.especies,
+      pokedex: estado.pokedexBruto,
+      sessoes: sessoes.values(),
+    });
+  }
+
+  nomeEspecie(id: number | undefined): string {
+    return this.d.especies.obter(id)?.nome ?? (id === undefined ? '?' : `#${id}`);
+  }
+
+  detalheSessao(id: string): DetalheSessao | null {
+    const viva = this.sessaoAoVivo();
+    const s = viva?.id === id ? viva : this.sessoes.get(id);
+    if (!s) return null;
+    const estado = this.d.estado;
+    return detalharSessao(s, this.precos(), {
+      bola: (b) => {
+        const bola = estado.bolas.get(b);
+        return bola?.nome ?? bola?.name ?? `Bola ${b}`;
+      },
+      item: (i) => this.d.itens.nome(String(i)),
+      especie: (e) => this.d.especies.obter(e)?.nome ?? `#${e}`,
+    });
   }
 
   historico(filtroSlug?: string, limite?: number): Historico {

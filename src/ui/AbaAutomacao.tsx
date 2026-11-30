@@ -25,6 +25,8 @@ export interface AcoesAutomacao {
   viajar(slug: string): boolean;
   cancelarViagem(): void;
   itensCompraveis(): ItemCompravel[];
+  pedirTopCatch(ranking: boolean): void;
+  pularHuntTopCatch(slug: string): void;
 }
 
 const TEXTO_FIM: Record<FimViagem, string> = {

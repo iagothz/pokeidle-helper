@@ -13,7 +13,8 @@
     "assetsEspecies": [
       "/assets/creatures.json",
       "/assets/creatures-novos.json",
-      "/assets/creatures-outland-novos.json"
+      "/assets/creatures-outland-novos.json",
+      "/assets/creatures-formas.json"
     ],
     "assetItens": "/assets/items.json",
     "assetOverrides": "/assets/creatures-audit-overrides.json",

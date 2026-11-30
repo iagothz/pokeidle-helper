@@ -140,6 +140,12 @@ export class EstadoJogo {
   get hunts(): readonly Hunt[] {
     return this._hunts;
   }
+  get topCatchBruto(): unknown {
+    return this.bruto.topCatch;
+  }
+  get pokedexBruto(): unknown {
+    return this.bruto.pokedex;
+  }
   get tabelaTipos(): TabelaTipos {
     return this._tabelaTipos;
   }

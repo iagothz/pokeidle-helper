@@ -93,6 +93,8 @@ function salvarPreferenciasAutomacao(p: PreferenciasAutomacao): void {
 let backupAgendado: number | null = null;
 const ESPERA_BACKUP_MS = 3_000;
 const BACKUP_PERIODICO_MS = 5 * 60_000;
+const ESPERA_PEDIDO_TOP_CATCH_MS = 3_000;
+const INTERVALO_LISTA_TOP_CATCH_MS = 60_000;
 
 function enviarAoServiceWorker(m: MensagemBackup): Promise<RespostaBackup> {
   return chrome.runtime.sendMessage(m) as Promise<RespostaBackup>;
@@ -226,6 +228,8 @@ async function iniciar() {
       };
     })(),
     destinoFarm: (item) => app.destinoFarm(item, automacaoAtual.outlandTier),
+    semanaTopCatch: () => app.semanaTopCatch(),
+    alvosTopCatch: (pulados) => app.alvosTopCatch(pulados),
     dom: document,
     log: log.filho('automacao'),
   });
@@ -237,6 +241,8 @@ async function iniciar() {
     }
     app.receber(e);
     const dados = e.dados as { t?: unknown; ev?: unknown } | null;
+    if (e.tipo === 'mensagem' && dados?.t === 'welcome')
+      window.setTimeout(() => automacao.pedirTopCatch(true), ESPERA_PEDIDO_TOP_CATCH_MS);
     if (e.tipo === 'mensagem' && dados?.t === 'batalha' && Array.isArray(dados.ev))
       automacao.aoEventosBatalha(dados.ev);
   };
@@ -251,6 +257,10 @@ async function iniciar() {
   }, 250);
 
   const checkpoint = window.setInterval(() => app.checkpoint(), 30_000);
+  const listaTopCatch = window.setInterval(() => {
+    if (app.semanaTopCatch() !== null && app.alvosTopCatch() === null)
+      automacao.pedirTopCatch(false);
+  }, INTERVALO_LISTA_TOP_CATCH_MS);
   const descarga = window.setInterval(() => void destinoBanco?.descarregar(), config.logs.flushMs);
   const backupPeriodico = window.setInterval(() => {
     if (!preferenciasAtuais.backupAutomatico || !app.rastreador.sessaoAtual) return;
@@ -312,6 +322,7 @@ async function iniciar() {
   return () => {
     pararPonte();
     clearInterval(checkpoint);
+    clearInterval(listaTopCatch);
     clearInterval(descarga);
     clearInterval(backupPeriodico);
     clearInterval(tiqueAutomacao);

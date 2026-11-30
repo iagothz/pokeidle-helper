@@ -2,7 +2,9 @@ import type { Jogador } from '../../domain/estadoJogo';
 import type { EnvelopeComando, ResultadoComando } from '../../shared/comandos';
 import type { Logger } from '../../shared/logger';
 import type { PreferenciasAutomacao, RegraReposicao } from '../../shared/preferenciasAutomacao';
+import type { AlvoTopCatch } from '../../analysis/topCatch';
 import { AutoBallDex } from './autoBallDex';
+import { CacaTopCatch, type StatusCaca } from './cacaTopCatch';
 import { CapturaCaidos, type RaizDom } from './capturaCaidos';
 import type { ContextoAutomacao } from './contexto';
 import { Emissor, type RegistroComando } from './emissor';
@@ -21,6 +23,8 @@ export interface DependenciasAutomacao {
   candidatasRotacao: () => readonly CandidataRotacao[];
   especiePorNome: (nome: string) => number | undefined;
   destinoFarm?: (item: string) => DestinoFarm | null;
+  semanaTopCatch?: () => string | null;
+  alvosTopCatch?: (pulados: ReadonlySet<string>) => AlvoTopCatch[] | null;
   dom: RaizDom;
   agora?: () => number;
   log: Logger;
@@ -33,6 +37,7 @@ export interface ModeloAutomacao {
   ultimaViagem: ResultadoViagem | null;
   comandos: readonly RegistroComando[];
   farm: DestinoFarm | null;
+  topCatch: StatusCaca | null;
 }
 
 export class ServicoAutomacao {
@@ -45,6 +50,7 @@ export class ServicoAutomacao {
   private readonly melhorAtivo: MelhorAtivo;
   private readonly rotacao: Rotacao;
   private readonly farm: FarmItem;
+  private readonly caca: CacaTopCatch;
 
   constructor(private readonly d: DependenciasAutomacao) {
     const agora = d.agora ?? Date.now;
@@ -80,6 +86,23 @@ export class ServicoAutomacao {
       viajar: (slug) => this.viagem.iniciar(slug),
       ocupada: () => this.viagem.status !== null,
     });
+    this.caca = new CacaTopCatch(this.ctx, {
+      semana: () => d.semanaTopCatch?.() ?? null,
+      alvos: (pulados) => d.alvosTopCatch?.(pulados) ?? null,
+      limiteMs: () => p().topCatch.limiteMin * 60_000,
+      viajar: (slug) => this.viagem.iniciar(slug),
+      ocupada: () => this.viagem.status !== null,
+      ultimaViagem: () => this.viagem.ultimo,
+    });
+  }
+
+  pedirTopCatch(ranking = false): void {
+    this.emissor.enviar({ t: 'topcatch.pedir' }, 'top-catch');
+    if (ranking) this.emissor.enviar({ t: 'ranking.pedir', aba: 'capturas' }, 'top-catch');
+  }
+
+  pularHuntTopCatch(slug: string): void {
+    this.caca.pular(slug);
   }
 
   private farmAtivo(p: PreferenciasAutomacao): boolean {
@@ -103,13 +126,19 @@ export class ServicoAutomacao {
       this.viagem.cancelar();
       this.rotacao.reiniciar();
       this.farm.reiniciar();
+      this.caca.reiniciar();
       return;
     }
     this.viagem.tique();
     if (p.autoBallDex && this.d.jogador()?.vip === false) this.caidos.tique();
     if (p.reposicao.ligada) this.reposicao.tique();
     if (p.melhorAtivo && !this.viagem.status) this.melhorAtivo.tique();
-    if (this.farmAtivo(p)) {
+    if (p.topCatch.ligado && this.d.alvosTopCatch) this.caca.tique();
+    else this.caca.reiniciar();
+    if (this.caca.ativa()) {
+      this.rotacao.reiniciar();
+      this.farm.reiniciar();
+    } else if (this.farmAtivo(p)) {
       this.rotacao.reiniciar();
       this.farm.tique();
     } else {
@@ -143,6 +172,7 @@ export class ServicoAutomacao {
       ultimaViagem: this.viagem.ultimo,
       comandos: this.emissor.historico(),
       farm: this.farm.destino,
+      topCatch: this.caca.status,
     };
   }
 }

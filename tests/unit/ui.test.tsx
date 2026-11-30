@@ -6,6 +6,7 @@ import { baixarJson, montarInterface } from '../../src/ui/montar';
 import { comSinal, curto, duracao, fracao, numero } from '../../src/ui/formatar';
 import { novaSessao, type Sessao } from '../../src/domain/sessao';
 import welcome from '../fixtures/welcome.json';
+import { textoGanho } from '../../src/ui/Resumo';
 import batalhas from '../fixtures/batalha-bellsprout.json';
 import { catalogos } from '../helpers/catalogos';
 import { logDeTeste } from '../helpers/log';
@@ -25,6 +26,7 @@ function automacaoFalsa(inicial: PreferenciasAutomacao = PREFERENCIAS_AUTOMACAO_
     ultimaViagem: null,
     comandos: [],
     farm: null,
+    topCatch: null,
   };
   return {
     preferencias: () => prefs,
@@ -37,6 +39,8 @@ function automacaoFalsa(inicial: PreferenciasAutomacao = PREFERENCIAS_AUTOMACAO_
     itensCompraveis: () => [
       { kind: 'ball' as const, id: 1, nome: 'Poke Ball', preco: 100, estoque: 150 },
     ],
+    pedirTopCatch: vi.fn(),
+    pularHuntTopCatch: vi.fn(),
   };
 }
 
@@ -154,6 +158,13 @@ const clicar = (raiz: ShadowRoot, texto: string) => {
 };
 
 describe('formatação', () => {
+  it('ganho enorme vira multiplicador em vez de porcentagem', () => {
+    expect(textoGanho(0.09)).toBe('+9%');
+    expect(textoGanho(-0.2)).toBe('-20%');
+    expect(textoGanho(2186)).toBe('×2.187');
+    expect(textoGanho(null)).toBe('');
+  });
+
   it('formata números, frações e durações em pt-BR', () => {
     expect(numero(1234)).toBe('1.234');
     expect(numero(2_500_000)).toMatch(/2,5\s?mi/);
@@ -405,6 +416,10 @@ describe('painel', () => {
     expect(
       ui.raiz.querySelectorAll('table')[1]?.querySelectorAll('tbody tr').length,
     ).toBeGreaterThan(0);
+    const textoElementos = ui.raiz.textContent ?? '';
+    expect(textoElementos).toContain('Time por elementos');
+    expect(textoElementos).toContain('Cobertura por elemento');
+    expect(textoElementos).toMatch(/Time sugerido \(\d de 5\)/);
   });
 
   it('aba Progresso: progressão por nível na hunt atual', async () => {
@@ -814,6 +829,132 @@ describe('painel', () => {
     select.dispatchEvent(new Event('change'));
     await esperar(10);
     expect(ui.raiz.querySelectorAll('tbody tr')).toHaveLength(1);
+  });
+
+  it('Histórico abre os detalhes da sessão ao clicar e fecha no segundo clique', async () => {
+    const app = criarApp();
+    const ui = montarInterface(document, app, acoesFalsas());
+    desmontar = ui.desmontar;
+    clicar(ui.raiz, 'PH');
+    await esperar(10);
+    app.receber(env(welcome, 0));
+    for (const b of batalhas) app.receber(env({ t: 'batalha', ev: b.ev }, b.em));
+    app.receber(env({ t: 'estado', estado: { huntSlug: 'geodude' } }, 240_000));
+    clicar(ui.raiz, 'Histórico');
+    await esperar();
+    const linha = ui.raiz.querySelector('tr.linha-sessao') as HTMLTableRowElement;
+    expect(linha.getAttribute('aria-expanded')).toBe('false');
+    linha.click();
+    await esperar(10);
+    const detalhe = ui.raiz.querySelector('[aria-label="Detalhes da sessão em Bellsprout"]');
+    expect(detalhe?.textContent).toContain('XP treinador');
+    expect(detalhe?.textContent).toContain('Abates');
+    expect(ui.raiz.querySelector('.selo-shiny')?.textContent).toMatch(
+      /✨ shiny (avistado|capturado)/,
+    );
+    (ui.raiz.querySelector('tr.linha-sessao') as HTMLTableRowElement).click();
+    await esperar(10);
+    expect(ui.raiz.querySelector('.detalhe-sessao')).toBeNull();
+  });
+
+  it('aba Top Catch: placar, onde pegar, ranking e caça automática', async () => {
+    const app = criarApp();
+    const automacao = automacaoFalsa({
+      ...PREFERENCIAS_AUTOMACAO_PADRAO,
+      ligada: true,
+      farm: { ligado: true, item: '5', nome: 'Pedra' },
+    });
+    const ui = montarInterface(document, app, acoesFalsas(PREFERENCIAS_PADRAO, automacao));
+    desmontar = ui.desmontar;
+    clicar(ui.raiz, 'PH');
+    await esperar(10);
+    const em = Date.parse('2026-11-29T15:00:00Z');
+    app.receber(
+      env(
+        {
+          ...welcome,
+          estado: { ...welcome.estado, level: 50, topCatch: { s: '2026-11-29', n: 2, r: 0 } },
+        },
+        em,
+      ),
+    );
+    clicar(ui.raiz, 'Top Catch');
+    await esperar(10);
+    let texto = ui.raiz.textContent ?? '';
+    expect(texto).toContain('2 espécies na semana');
+    expect(texto).toContain('Próximo marco: 10 (faltam 8)');
+    expect(texto).toContain('Carregando do jogo a lista');
+    app.receber(
+      env(
+        {
+          t: 'topCatch',
+          s: '2026-11-29',
+          n: 2,
+          e: [
+            ['69', 5],
+            ['1', 9],
+          ],
+        },
+        em,
+      ),
+    );
+    app.receber(
+      env(
+        {
+          t: 'ranking',
+          aba: 'capturas',
+          semana: '2026-11-29',
+          linhas: [{ nick: 'a', valor: 30, level: 9 }],
+        },
+        em,
+      ),
+    );
+    await esperar();
+    texto = ui.raiz.textContent ?? '';
+    expect(texto).toContain('2º lugar');
+    expect(texto).toMatch(/2 espécies que você ainda não pegou nesta semana em 2\s+hunts/);
+    const linhas = [...ui.raiz.querySelectorAll('tbody tr')].map((tr) => tr.textContent ?? '');
+    expect(linhas.some((l) => l.startsWith('Oddish'))).toBe(true);
+    expect(linhas.some((l) => l.startsWith('Geodude'))).toBe(true);
+    const chave = [...ui.raiz.querySelectorAll('label')]
+      .find((l) => l.textContent?.includes('Rodar as hunts'))
+      ?.querySelector('input') as HTMLInputElement;
+    chave.click();
+    await esperar(10);
+    expect(automacao.salvar).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        topCatch: expect.objectContaining({ ligado: true }),
+        farm: expect.objectContaining({ ligado: false }),
+      }),
+    );
+    clicar(ui.raiz, 'Atualizar');
+    expect(automacao.pedirTopCatch).toHaveBeenCalledWith(true);
+  });
+
+  it('aba Bestiário: bônus por elemento e espécies mais perto do degrau', async () => {
+    const app = criarApp();
+    const ui = montarInterface(document, app, acoesFalsas());
+    desmontar = ui.desmontar;
+    clicar(ui.raiz, 'PH');
+    await esperar(10);
+    app.receber(
+      env(
+        {
+          ...welcome,
+          estado: {
+            ...welcome.estado,
+            pokedex: { '74': { k: 30_000 }, '69': { k: 24_000 } },
+          },
+        },
+        0,
+      ),
+    );
+    clicar(ui.raiz, 'Bestiário');
+    await esperar(10);
+    const linhas = [...ui.raiz.querySelectorAll('tbody tr')].map((tr) => tr.textContent ?? '');
+    expect(linhas.find((l) => l.includes('ROCK'))).toMatch(/\+0,05%\s*1 \/ 1/);
+    const proximos = linhas.filter((l) => /sem sessão/.test(l));
+    expect(proximos[0]).toMatch(/Bellsprout.*24\.000.*25\smil → \+0,05%.*1\.000/);
   });
 
   it('avisa a troca do dia sazonal até o jogador confirmar', async () => {

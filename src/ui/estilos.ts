@@ -108,6 +108,22 @@ export const ESTILOS = `
 .selo.teorico, .selo.neutro, .selo.desconhecido { background: var(--fundo-3); color: var(--texto-2); }
 .selo.vantagem { background: var(--bom-fundo); color: var(--bom); }
 .selo.desvantagem, .selo.perigo { background: var(--ruim-fundo); color: var(--ruim); }
+.cartao-topcatch { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; background: var(--fundo-2); border-radius: 8px; padding: 8px 10px; margin: 6px 0; }
+.cartao-topcatch .grande { font-size: 20px; }
+tr.atual td { background: var(--info-fundo); }
+tr.linha-sessao { cursor: pointer; }
+.subsecao { font-size: 12px; margin: 10px 0 4px; color: var(--texto-2); }
+.tipos-linha { display: inline-flex; flex-wrap: wrap; gap: 2px; vertical-align: middle; }
+.selo-shiny { display: inline-block; border-radius: 4px; padding: 0 6px; font-size: 10.5px; font-weight: 700; white-space: nowrap; }
+.selo-shiny.capturado { background: var(--bom-fundo); color: var(--bom); }
+.selo-shiny.avistado { background: var(--alerta-fundo); color: var(--alerta); }
+tr.linha-sessao:hover td, tr.linha-sessao.aberta td { background: var(--fundo-2); }
+tr.linha-sessao:focus-visible { outline: 2px solid var(--info); outline-offset: -2px; }
+tr.linha-detalhe > td { background: var(--fundo-2); padding: 6px 8px 10px; }
+.grade-detalhe { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 4px 12px; margin: 6px 0; }
+.colunas-detalhe { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.bloco-detalhe h4 { margin: 6px 0 2px; font-size: 11.5px; color: var(--texto-2); }
+.bloco-detalhe ul { margin: 0; padding-left: 16px; }
 
 table { width: 100%; border-collapse: collapse; }
 th, td { text-align: left; padding: 6px 4px; border-bottom: 1px solid var(--fundo-3); vertical-align: top; }

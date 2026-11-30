@@ -5,6 +5,28 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Não lançado]
 
+## [0.21.0] - 2026-11-30
+
+### Adicionado
+
+- **Aba Top Catch** (menu Mais): espécies capturadas com bola na semana, próximo marco e prêmio, tempo até a virada de domingo 00:00 (Brasília) e a sua posição no placar, com o corte do Top 100 e quantas espécies faltam para entrar. O botão **Atualizar** busca o ranking no jogo.
+- **Onde pegar:** as hunts liberadas pelo seu nível, da de menor nível para a maior, com as espécies que você ainda não pegou nesta semana. Uma espécie que aparece em várias hunts só entra uma vez.
+- **Caçar espécies novas** (automação): vai para a primeira hunt da lista, fica até capturar a espécie e segue para a próxima. Se passar do tempo-limite sem captura (padrão de 20 min; 0 desliga o limite) ou não conseguir chegar à hunt em duas tentativas, pula para a próxima; também dá para pular à mão. Enquanto houver espécie a pegar, a rotação de hunts e o farm de item ficam pausados; ligar a caça desliga o farm. Se a bola automática estiver desligada, liga o "Lançar sem Parar" do jogo. Precisa de VIP.
+- **Shinies vistos:** as sessões gravadas em que apareceu shiny, com a hunt, o horário, as bolas arremessadas e se escapou, mais as espécies com shiny visto e nunca capturado, tiradas da sua Pokedex.
+- **Time por elementos** (aba Time): para cada elemento do jogo, o seu pokémon mais forte com golpe super efetivo contra ele (contando o TM elemental), procurando na equipe, no depot e na coleção; um time sugerido de 5 que soma a força do melhor membro contra cada elemento (força = fator de nível da fórmula de dano × o maior entre Atk e SpAtk, então um pokémon forte cobrindo menos elementos vence um fraco cobrindo mais); e, para os elementos sem cobertura, espécies das hunts liberadas que vale capturar. Dá para considerar só pokémon a partir de um nível.
+- **Selo de shiny no Histórico:** "✨ shiny capturado" (verde) ou "✨ shiny avistado" (amarelo, apareceu e escapou) na linha da sessão.
+- **Detalhes da sessão no Histórico:** clique numa sessão para ver os totais e o por hora de XP, gold, gasto e lucro, além de abates, capturas, fugas, desmaios, shiny, combate, ativo, dia sazonal, bike, bônus, consumo, drops e os pokémon que apareceram.
+- **Aba Bestiário** (menu Mais), para o Bestiário que o jogo lançou na 1.498: o bônus de dano de cada elemento e quantas espécies dele já têm bônus, e as espécies mais perto do próximo degrau (25 mil, 50 mil e 100 mil abates), com quanto falta, o ritmo de abates por hora na hunt onde você mais abate cada uma (pelas sessões gravadas) e o tempo estimado. Dá para filtrar por elemento. Os abates vêm da Pokédex.
+
+### Corrigido
+
+- A faixa de resumo dizia "Melhor hunt Spinarak +218,6 mil%" enquanto a caça do Top Catch rodava numa hunt nv 1. Agora, durante a caça, ela mostra "Top Catch · caçando X", e ganhos de 10 vezes ou mais aparecem como multiplicador (×2.187).
+- As formas regionais (Alolan, Galarian, Hisuian etc., do `creatures-formas.json` do jogo) não estavam no catálogo da extensão, por isso ficavam sem tipagem e stats no time por elementos, no cálculo de dano e na contagem do Bestiário. Agora o catálogo carrega esse arquivo.
+
+### Técnico
+
+- A captura passa a repassar as mensagens `topCatch` e `ranking` do jogo. O helper pode pedir ao jogo a lista da semana (`topcatch.pedir`) e o ranking de capturas (`ranking.pedir`), os mesmos pedidos que o jogo faz ao abrir o Top Catch. São só leituras, por isso valem mesmo com as automações desligadas.
+
 ## [0.20.2] - 2026-11-28
 
 ### Corrigido

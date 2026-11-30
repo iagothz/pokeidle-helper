@@ -41,6 +41,18 @@ describe('montarHistorico', () => {
     ]);
   });
 
+  it('marca as sessões com shiny avistado ou capturado', () => {
+    const h = montarHistorico(
+      [
+        sessao('e', 3000, { shiniesVistos: 4, shinies: 1 }),
+        sessao('f', 2000, { shiniesVistos: 2 }),
+        sessao('g', 1000),
+      ],
+      precos,
+    );
+    expect(h.linhas.map((l) => l.shiny)).toEqual(['capturado', 'avistado', null]);
+  });
+
   it('mostra os bônus da sessão, o XP cru e o dia sazonal', () => {
     const h = montarHistorico(
       [
