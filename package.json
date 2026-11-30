@@ -1,6 +1,6 @@
 {
   "name": "pokeidle-helper",
-  "version": "0.20.2",
+  "version": "0.21.0",
   "private": true,
   "description": "Extensão que analisa as hunts do PokeIdle, dá dicas de XP, lucro e tipos e tem automações opcionais.",
   "type": "module",
