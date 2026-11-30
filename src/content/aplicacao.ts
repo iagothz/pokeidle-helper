@@ -842,7 +842,7 @@ export class Aplicacao {
     const multiplicadores = calcularMultiplicadores(entradaBonus);
     this.analisesValidasAte = agora + (faixasDeBonus(entradaBonus)[0]?.horas ?? Infinity) * MS_HORA;
     const calibracao = this.simulacao.calibracao(sessoes);
-    const projecoes = this.calcularProjecoes(sessoes, calibracao);
+    const projecoes = this.calcularProjecoes(sessoes, calibracao, ativo);
     const simular = ativo ? this.simulacao.simuladorPara(ativo, calibracao?.ajustes) : null;
     const simularCru = ativo
       ? this.simulacao.simuladorPara(ativo, {
@@ -901,13 +901,16 @@ export class Aplicacao {
   private calcularProjecoes(
     sessoes: readonly Sessao[],
     calibracao: Calibracao | null,
+    ativo: PokemonJogador | undefined,
   ): Map<string, ProjecaoHunt> {
     this.cacheProjecoes = new Map();
     const porHunt = new Map<string, { msAtivo: number; fim: number; projecao: ProjecaoSessao }[]>();
     for (const s of sessoes) {
-      const projecao = this.simulacao.projetar(s, calibracao);
+      const propria = this.simulacao.projetar(s, calibracao);
+      if (propria) this.cacheProjecoes.set(s.id, propria);
+      const mesmoPokemon = !ativo || s.pokemon?.id === String(ativo.id);
+      const projecao = mesmoPokemon ? propria : this.simulacao.projetar(s, calibracao, ativo);
       if (!projecao) continue;
-      this.cacheProjecoes.set(s.id, projecao);
       const lista = porHunt.get(s.huntSlug) ?? [];
       lista.push({ msAtivo: s.msAtivo, fim: s.fim, projecao });
       porHunt.set(s.huntSlug, lista);

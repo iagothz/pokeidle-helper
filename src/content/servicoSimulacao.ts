@@ -107,7 +107,11 @@ export class ServicoSimulacao {
     return residual ? { ...residual, componentes, ajustes } : null;
   }
 
-  projetar(sessao: Sessao, calibracao: Calibracao | null): ProjecaoSessao | null {
+  projetar(
+    sessao: Sessao,
+    calibracao: Calibracao | null,
+    para?: PokemonJogador,
+  ): ProjecaoSessao | null {
     const hunt = this.estado.huntPorSlug(sessao.huntSlug);
     const dia = this.diaDaSessao(sessao);
     const registro = sessao.pokemon;
@@ -129,13 +133,14 @@ export class ServicoSimulacao {
       ...dia,
       ...deslocamentoEpoca,
     })?.(hunt);
-    const simAgora = this.simuladorPara(atual, ajustes)?.(hunt);
+    const alvo = para ?? atual;
+    const simAgora = this.simuladorPara(alvo, ajustes)?.(hunt);
     if (!simEpoca || !simAgora) return null;
     return projetarSessao(
       sessao,
       simEpoca.abatesH,
       simAgora.abatesH,
-      { epoca: epoca.pokemon.level ?? null, agora: atual.level ?? null },
+      { epoca: epoca.pokemon.level ?? null, agora: alvo.level ?? null },
       epoca.reconstruida,
     );
   }

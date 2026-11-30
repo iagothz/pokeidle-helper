@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Aplicacao } from '../../src/content/aplicacao';
+import { xpDoNivel } from '../../src/analysis/formulasJogo';
 import { EstadoJogo } from '../../src/domain/estadoJogo';
 import { VERSAO_SESSAO, novaSessao, type Sessao } from '../../src/domain/sessao';
 import { CONFIG_PADRAO } from '../../src/shared/config';
@@ -531,6 +532,31 @@ describe('Aplicacao: projeção do histórico', () => {
       reconstruida: true,
     });
     expect(h.linhas[0]!.projecao!.xpCruH).toBeGreaterThan(0);
+  });
+
+  it('no ranking, a sessão de outro pokémon é projetada para o pokémon ativo', async () => {
+    const deOutro: Sessao = {
+      ...novaSessao('geodude', 'Geodude', 0),
+      aberta: false,
+      msAtivo: 3_600_000,
+      abates: 300,
+      pokemon: { id: '2', speciesId: 7, level: 8 },
+      sazonal: { tipo: null, escudo: false },
+    };
+    const app = criarApp([deOutro]);
+    await app.carregarHistorico();
+    app.receber({
+      origem: 'pokeidle-helper' as const,
+      v: 1 as const,
+      tipo: 'mensagem' as const,
+      recebidoEm: 0,
+      dados: welcome,
+    });
+    const linha = app.modelo().ranking!.linhas.find((l) => l.slug === 'geodude')!;
+    const h = app.historico();
+    const abatesHSquirtle = h.linhas[0]!.projecao!.xpCruH / xpDoNivel(10);
+    expect(h.linhas[0]!.projecao!.nivelAgora).toBe(8);
+    expect(linha.projecao!.abatesH).toBeLessThan(abatesHSquirtle / 2);
   });
 });
 

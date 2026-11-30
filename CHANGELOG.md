@@ -5,6 +5,10 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Não lançado]
 
+### Corrigido
+
+- A sugestão de hunt usava o histórico como se o pokémon das sessões antigas ainda estivesse caçando: com o Milotic ativo, as horas medidas com o Charizard eram projetadas para o Charizard e pesavam cerca de 60% na recomendação. Agora cada sessão é refeita para o pokémon ativo (o que ele mataria por hora naquela hunt, nas mesmas condições medidas). O Histórico continua mostrando a projeção de cada sessão para o próprio pokémon dela.
+
 ## [0.21.0] - 2026-11-30
 
 ### Adicionado

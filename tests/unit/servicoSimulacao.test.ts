@@ -45,6 +45,27 @@ describe('ServicoSimulacao', () => {
     expect(c?.fator).toBeCloseTo(0.5, 2);
   });
 
+  it('projeta a sessão de outro pokémon para o pokémon pedido', () => {
+    const { servico, estado } = criar();
+    const hunt = estado.huntPorSlug('geodude')!;
+    const [charmander, squirtle] = estado.jogador()!.pokemons;
+    const sessao: Sessao = {
+      ...novaSessao('geodude', 'Geodude', 0),
+      msAtivo: 3_600_000,
+      abates: 100,
+      pokemon: { id: '1', speciesId: 4, level: 5 },
+      sazonal: { tipo: null, escudo: false },
+    };
+    const propria = servico.projetar(sessao, null)!;
+    const outra = servico.projetar(sessao, null, squirtle)!;
+    const simCharmander = servico.simuladorPara(charmander!)!(hunt)!.abatesH;
+    const simSquirtle = servico.simuladorPara(squirtle!)!(hunt)!.abatesH;
+    expect(simSquirtle).not.toBeCloseTo(simCharmander, 0);
+    expect(outra.abatesHAgora / propria.abatesHAgora).toBeCloseTo(simSquirtle / simCharmander, 6);
+    expect(outra.nivelAgora).toBe(8);
+    expect(propria.nivelAgora).toBe(5);
+  });
+
   it('calibra dano, deslocamento e espera pelos componentes medidos', () => {
     const { servico, estado } = criar();
     const hunt = estado.huntPorSlug('geodude')!;
