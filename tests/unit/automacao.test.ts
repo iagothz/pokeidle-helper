@@ -598,6 +598,36 @@ describe('serviço de automação', () => {
     s.cancelarViagem();
     expect(s.modelo().ultimaViagem?.fim).toBe('cancelada');
   });
+
+  it('na Torre Eterna não viaja, não repõe nem troca o ativo, mas segue com a bola', () => {
+    const { log, memoria } = logDeTeste();
+    const postados: EnvelopeComando[] = [];
+    const j = jogador({ level: 300, huntSlug: 'torre_005', naTorre: true });
+    const s = new ServicoAutomacao({
+      preferencias: () => ({
+        ...PREFERENCIAS_AUTOMACAO_PADRAO,
+        ligada: true,
+        autoBallDex: true,
+        melhorAtivo: true,
+        rotacao: { ...PREFERENCIAS_AUTOMACAO_PADRAO.rotacao, ligada: true, criterio: 'xp' },
+        reposicao: { ligada: true, reservaGold: 0, regras: [regraPadrao('ball', 1)] },
+      }),
+      jogador: () => j,
+      postar: (e) => postados.push(e),
+      preco: () => 100,
+      melhorDaHunt: () => '2',
+      candidatasRotacao: () => [{ slug: 'h200', nivel: 200, lucroH: 1, xpH: 99, goldH: 1 }],
+      especiePorNome: () => undefined,
+      dom: { querySelectorAll: () => [] },
+      agora: () => 0,
+      log,
+    });
+    expect(s.viajar('h200')).toBe(false);
+    s.aoEventosBatalha([{ k: 'spawn', speciesId: 99 }]);
+    s.tique();
+    expect(postados.map((p) => (p.comando as Comando).t)).toEqual(['auto.set']);
+    expect(memoria.entradas.filter((e) => e.msg.includes('Torre'))).toHaveLength(1);
+  });
 });
 
 describe('itens compráveis e ações do painel', () => {

@@ -51,6 +51,7 @@ export class ServicoAutomacao {
   private readonly rotacao: Rotacao;
   private readonly farm: FarmItem;
   private readonly caca: CacaTopCatch;
+  private avisouTorre = false;
 
   constructor(private readonly d: DependenciasAutomacao) {
     const agora = d.agora ?? Date.now;
@@ -111,7 +112,7 @@ export class ServicoAutomacao {
 
   viajar(slug: string): boolean {
     const p = this.d.preferencias();
-    if (!p.ligada || !p.viagem) return false;
+    if (!p.ligada || !p.viagem || this.naTorre()) return false;
     this.viagem.iniciar(slug);
     return true;
   }
@@ -120,15 +121,32 @@ export class ServicoAutomacao {
     this.viagem.cancelar();
   }
 
+  private naTorre(): boolean {
+    return this.d.jogador()?.naTorre === true;
+  }
+
+  private pausar(): void {
+    this.viagem.cancelar();
+    this.rotacao.reiniciar();
+    this.farm.reiniciar();
+    this.caca.reiniciar();
+  }
+
   tique(): void {
     const p = this.d.preferencias();
     if (!p.ligada) {
-      this.viagem.cancelar();
-      this.rotacao.reiniciar();
-      this.farm.reiniciar();
-      this.caca.reiniciar();
+      this.pausar();
       return;
     }
+    if (this.naTorre()) {
+      if (!this.avisouTorre)
+        this.d.log.info('Na Torre Eterna: viagens, reposição e troca de ativo pausadas');
+      this.avisouTorre = true;
+      this.pausar();
+      if (p.autoBallDex && this.d.jogador()?.vip === false) this.caidos.tique();
+      return;
+    }
+    this.avisouTorre = false;
     this.viagem.tique();
     if (p.autoBallDex && this.d.jogador()?.vip === false) this.caidos.tique();
     if (p.reposicao.ligada) this.reposicao.tique();

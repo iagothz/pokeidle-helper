@@ -5,6 +5,11 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Não lançado]
 
+### Corrigido
+
+- Torre Eterna (jogo 1.510): sair do andar encerra a subida e queima os Boss Tokens. Enquanto você estiver na Torre, a automação não viaja (rotação, caça do Top Catch, farm de item e o botão Ir agora), não repõe itens (poção e revive não funcionam lá dentro) e não troca o ativo (a equipe fica travada). A bola automática continua, porque os pokémon comuns do andar se capturam como na hunt.
+- Shield do Novato: o jogo (1.503) passou a valer o escudo até a mediana do servidor (o nível do meio dos veteranos ativos), não mais até o nível do Boost dos Atrasados. A simulação agora usa a mediana para decidir se os selvagens do tipo do dia ficam 2× mais fortes contra você.
+
 ## [0.21.1] - 2026-11-30
 
 ### Corrigido
