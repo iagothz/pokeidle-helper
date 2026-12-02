@@ -41,6 +41,7 @@ export interface Jogador {
   activeId?: string;
   huntSlug: string | null;
   noCentro: boolean;
+  naTorre?: boolean;
   pokemons: PokemonJogador[];
   itens: Record<string, number>;
   bolas: Record<string, number>;
@@ -162,11 +163,12 @@ export class EstadoJogo {
         ? sazonal.toUpperCase()
         : null;
     const nivel = Number(this.bruto.level);
-    const alvo = ehObjeto(this.bruto.loja) ? Number(this.bruto.loja.alvoAtrasados) : NaN;
+    const mediana = ehObjeto(this.bruto.loja) ? Number(this.bruto.loja.medianaServidor) : NaN;
     return {
       ...this._parametrosCombate,
       tipoSazonal,
-      escudoSazonal: Number.isFinite(alvo) && alvo > 1 && Number.isFinite(nivel) && nivel < alvo,
+      escudoSazonal:
+        Number.isFinite(mediana) && mediana > 1 && Number.isFinite(nivel) && nivel < mediana,
     };
   }
   get fimDiaSazonal(): number | null {
@@ -265,6 +267,7 @@ export class EstadoJogo {
       ...(j.activeId != null ? { activeId: String(j.activeId) } : {}),
       huntSlug: j.huntSlug ?? null,
       noCentro: j.noCentro ?? false,
+      naTorre: ehObjeto(this.bruto.torre),
       pokemons,
       itens: lerQuantidades(j.items),
       bolas: lerQuantidades(j.balls),

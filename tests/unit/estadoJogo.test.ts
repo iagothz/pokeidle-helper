@@ -157,10 +157,12 @@ describe('EstadoJogo', () => {
         nick: 'a',
         level: 209,
         diaSazonal: { tipo: 'FIRE', fim: 123 },
-        loja: { alvoAtrasados: 1296 },
+        loja: { medianaServidor: 520, alvoAtrasados: 100 },
       },
     });
     expect(estado.parametrosCombate).toMatchObject({ tipoSazonal: 'FIRE', escudoSazonal: true });
+    estado.aplicarMensagem({ t: 'estado', estado: { level: 600, loja: { alvoAtrasados: 1296 } } });
+    expect(estado.parametrosCombate.escudoSazonal).toBe(false);
     expect(estado.fimDiaSazonal).toBe(123);
     estado.aplicarMensagem({ t: 'estado', estado: { level: 1300, diaSazonal: { tipo: 'XYZ' } } });
     expect(estado.parametrosCombate).toMatchObject({ tipoSazonal: null, escudoSazonal: false });

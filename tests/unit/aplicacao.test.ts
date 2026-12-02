@@ -341,7 +341,7 @@ describe('Aplicacao: carimbo do dia sazonal nas sessões de hoje', () => {
           nick: 'x',
           level: 209,
           diaSazonal: { tipo: 'FIRE', fim: FIM },
-          loja: { alvoAtrasados: 1296 },
+          loja: { medianaServidor: 1296 },
         },
       }),
     );
