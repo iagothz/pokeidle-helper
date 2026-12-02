@@ -5,6 +5,8 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Não lançado]
 
+## [0.21.2] - 2026-12-02
+
 ### Corrigido
 
 - Torre Eterna (jogo 1.510): sair do andar encerra a subida e queima os Boss Tokens. Enquanto você estiver na Torre, a automação não viaja (rotação, caça do Top Catch, farm de item e o botão Ir agora), não repõe itens (poção e revive não funcionam lá dentro) e não troca o ativo (a equipe fica travada). A bola automática continua, porque os pokémon comuns do andar se capturam como na hunt.
