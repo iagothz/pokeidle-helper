@@ -226,6 +226,47 @@ describe('EstadoJogo', () => {
     expect(vazio.bonus(0)).toEqual({ tiposBoost: [], loja: { boosts: {} }, farmEventoPct: 0 });
   });
 
+  it('expõe o bônus de XP do servidor, o alvo dos Atrasados e o nível do treinador', () => {
+    const { log } = logDeTeste();
+    const estado = new EstadoJogo(log);
+    estado.aplicarMensagem({
+      t: 'welcome',
+      estado: {
+        nick: 'a',
+        level: '1200',
+        loja: { atrasados: { alvo: 4000 } },
+        bonusXp: {
+          tr: 750,
+          pk: '750',
+          partes: [
+            { id: 'vip', tr: 1.5, pk: 1.5 },
+            { id: 'atrasados', tr: 500, pk: 500 },
+            { id: 'boostXp', tr: 2, pk: 1, ate: 900 },
+            { tr: 3 },
+            'lixo',
+          ],
+        },
+      },
+    });
+    expect(estado.bonus(100)).toMatchObject({
+      bonusXp: {
+        tr: 750,
+        pk: 750,
+        partes: [
+          { id: 'vip', tr: 1.5, pk: 1.5 },
+          { id: 'atrasados', tr: 500, pk: 500 },
+          { id: 'boostXp', tr: 2, pk: 1, ate: 900 },
+        ],
+      },
+      atrasadosAlvo: 4000,
+      nivelTreinador: 1200,
+    });
+    estado.aplicarMensagem({ t: 'estado', estado: { bonusXp: 'quebrado', loja: {} } });
+    const b = estado.bonus(100);
+    expect(b.bonusXp).toBeUndefined();
+    expect(b.atrasadosAlvo).toBeUndefined();
+  });
+
   it('ignora mensagens fora do formato sem lançar', () => {
     const { log, memoria } = logDeTeste();
     const estado = new EstadoJogo(log);

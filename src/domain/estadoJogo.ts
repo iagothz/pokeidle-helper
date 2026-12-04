@@ -18,6 +18,7 @@ import {
   esquemaPokemon,
   esquemaWelcome,
   esquemaBonusJogador,
+  esquemaParteBonusXp,
   esquemaEvento,
   esquemaTipoBoost,
   lerAutomacao,
@@ -27,6 +28,7 @@ import {
   type Bola,
   type Hunt,
   type Item,
+  type ParteBonusXpJogo,
   type PokemonJogador,
   type TabelaTipos,
 } from './schemas';
@@ -65,6 +67,9 @@ export interface BonusJogador {
   guildBoostAte?: number;
   farmEventoPct: number;
   evento?: { xpTreinadorPct: number; xpPokemonPct: number; ate: number };
+  bonusXp?: { tr: number; pk: number; partes: ParteBonusXpJogo[] };
+  atrasadosAlvo?: number;
+  nivelTreinador?: number;
 }
 
 type Ouvinte = () => void;
@@ -307,6 +312,17 @@ export class EstadoJogo {
       ...(b.guild?.boostAte !== undefined ? { guildBoostAte: b.guild.boostAte } : {}),
       farmEventoPct,
       ...xpEvento,
+      ...(b.bonusXp
+        ? {
+            bonusXp: {
+              tr: b.bonusXp.tr,
+              pk: b.bonusXp.pk,
+              partes: lerLista(b.bonusXp.partes, esquemaParteBonusXp).validos,
+            },
+          }
+        : {}),
+      ...(b.loja?.atrasados ? { atrasadosAlvo: b.loja.atrasados.alvo } : {}),
+      ...(b.level !== undefined ? { nivelTreinador: b.level } : {}),
     };
   }
 

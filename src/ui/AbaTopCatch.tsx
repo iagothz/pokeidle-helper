@@ -12,7 +12,7 @@ const MAX_LINHAS_SHINY = 20;
 const ROTULO_BOOST: Record<string, string> = {
   xp: 'XP Boost Trainer',
   pokexp: 'XP Boost Pokémon',
-  shiny: 'Shiny Lure',
+  shiny: 'Shiny Boost',
 };
 
 export function textoPremio(premios: readonly PremioMarco[]): string {

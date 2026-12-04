@@ -201,8 +201,34 @@ export const esquemaTipoBoost = z.object({
 
 const instante = z.coerce.number().optional().catch(undefined);
 
+const fatorXp = z.coerce.number().positive().catch(1);
+
+export const esquemaParteBonusXp = z.object({
+  id: z.string().min(1),
+  tr: fatorXp,
+  pk: fatorXp,
+  ate: instante,
+});
+
+export type ParteBonusXpJogo = z.infer<typeof esquemaParteBonusXp>;
+
+export const esquemaBonusXp = z.object({
+  tr: z.coerce.number().positive(),
+  pk: z.coerce.number().positive(),
+  partes: z.array(z.unknown()),
+});
+
 export const esquemaBonusJogador = z.object({
-  loja: z.object({ vipAte: instante, boosts: z.unknown().optional() }).optional().catch(undefined),
+  level: z.coerce.number().positive().optional().catch(undefined),
+  bonusXp: esquemaBonusXp.optional().catch(undefined),
+  loja: z
+    .object({
+      vipAte: instante,
+      boosts: z.unknown().optional(),
+      atrasados: z.object({ alvo: z.coerce.number().int().positive() }).optional().catch(undefined),
+    })
+    .optional()
+    .catch(undefined),
   guildBonusPct: instante,
   guild: z.object({ boostAte: instante }).optional().catch(undefined),
 });

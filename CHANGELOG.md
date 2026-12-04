@@ -5,6 +5,12 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Não lançado]
 
+### Corrigido
+
+- Bônus de XP: a extensão calculava o XP só com VIP, boosts da loja, guild e evento, e ignorava o Boost dos Atrasados, o Boost do Sacrifício, os bônus da Twitch e da Kick e a Raid. Agora usa o bônus que o próprio servidor manda (o mesmo do selo "Bônus de XP" do jogo), com o vencimento de cada parte. A conta local fica só para quando o servidor não manda o bônus e também passou a contar os Atrasados.
+- Boost dos Atrasados (jogo 1.511): o ×500 vale até o nível 3.000 e dali até o alvo vale ×10. O tempo até a meta do treinador segue esses degraus e para de contar o boost ao chegar no alvo.
+- Nomes de itens renomeados no jogo: Bronze Boss Token agora é Boss Token, e Shiny Lure agora é Shiny Boost.
+
 ## [0.21.2] - 2026-12-02
 
 ### Corrigido

@@ -578,7 +578,7 @@ describe('painel', () => {
     select('Hunt').value = 'outland-1';
     select('Hunt').dispatchEvent(new Event('change', { bubbles: true }));
     await esperar(10);
-    expect(texto()).toContain('Bronze Boss Token');
+    expect(texto()).toContain('Boss Token');
   });
 
   it('no dia do tipo de um pokémon do time, sugere a melhor hunt dele e abre a aba Time', async () => {

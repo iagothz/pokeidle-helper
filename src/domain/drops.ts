@@ -228,7 +228,7 @@ export function lerParametrosDrops(welcome: Record<string, unknown>): Parametros
     outland: [
       {
         itemId: BOSS_TOKEN_ID,
-        nome: 'Bronze Boss Token',
+        nome: 'Boss Token',
         chance: token.success ? token.data : CHANCE_BOSS_TOKEN_PADRAO,
       },
       fragmento(campo(welcome.casas, 'fragmento'), FRAGMENTO_CHAVE_ID, 'Key Fragment', 'itemId'),

@@ -76,6 +76,18 @@ describe('etaComBonus', () => {
     expect(etaComBonus(0, 8, constante(0))).toEqual({ faltam: 4200, msAte: null });
     expect(etaComBonus(5000, 8, constante(10))).toEqual({ faltam: 0, msAte: 0 });
   });
+
+  it('na meta do treinador, os Atrasados caem para x10 no 3.000 e somem no alvo', () => {
+    const faixas = [
+      { horas: Infinity, xpTreinador: 750, xpPokemon: 750, atrasados: { alvo: 3002, mult: 500 } },
+    ];
+    const xpHBase = 1_000_000;
+    const r = etaComBonus(xpTotalDoNivel(2998), 3004, { xpHBase, faixas, quem: 'xpTreinador' });
+    const trecho = (de: number, ate: number, mult: number) =>
+      (xpTotalDoNivel(ate) - xpTotalDoNivel(de)) / (xpHBase * mult);
+    const esperado = trecho(2998, 3000, 750) + trecho(3000, 3002, 15) + trecho(3002, 3004, 1.5);
+    expect(r.msAte! / HORA).toBeCloseTo(esperado, 8);
+  });
 });
 
 describe('pokemonsTravados', () => {

@@ -242,7 +242,7 @@ export function AbaEconomia({ modelo }: { modelo: Modelo }) {
           {e.shiny.msAteShiny !== null
             ? ` (${tempo(e.shiny.msAteShiny)} no seu ritmo de bolas)`
             : ''}
-          . Shiny Lure dobra a chance.
+          . Shiny Boost dobra a chance.
         </p>
       ) : null}
       <h2 class="secao">Pedras de evolução por hora</h2>

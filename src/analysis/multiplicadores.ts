@@ -1,3 +1,5 @@
+import { multAtrasados } from './atrasados';
+
 export const VIP_MULT_XP = 1.5;
 export const BOOST_GUILD_MULT = 1.1;
 
@@ -14,6 +16,27 @@ export interface EntradaMultiplicadores {
   guildBoostAte?: number | undefined;
   farmEventoPct?: number | undefined;
   evento?: EventoXp | undefined;
+  bonusXp?: BonusXpServidor | undefined;
+  atrasadosAlvo?: number | undefined;
+  nivelTreinador?: number | undefined;
+}
+
+export interface ParteBonusXp {
+  id: string;
+  tr: number;
+  pk: number;
+  ate?: number | undefined;
+}
+
+export interface BonusXpServidor {
+  tr: number;
+  pk: number;
+  partes: readonly ParteBonusXp[];
+}
+
+export interface AtrasadosNaFaixa {
+  alvo: number;
+  mult: number;
 }
 
 export interface EventoXp {
@@ -38,6 +61,7 @@ export interface Multiplicadores {
   xpPokemon: number;
   bonusLootPct: number;
   ativos: BonusAtivo[];
+  atrasados?: AtrasadosNaFaixa;
 }
 
 export const MULTIPLICADORES_NEUTROS: Readonly<Multiplicadores> = Object.freeze({
@@ -51,6 +75,7 @@ export interface FaixaBonus {
   horas: number;
   xpTreinador: number;
   xpPokemon: number;
+  atrasados?: AtrasadosNaFaixa;
 }
 
 export const FAIXA_NEUTRA: Readonly<FaixaBonus> = Object.freeze({
@@ -67,18 +92,75 @@ const ROTULOS_BOOST: Record<string, string> = {
   loot: 'boost loot',
 };
 
-export function calcularMultiplicadores(e: EntradaMultiplicadores): Multiplicadores {
+const ROTULOS_BONUS_XP: Record<string, string> = {
+  vip: 'VIP',
+  boostXp: 'XP Boost',
+  boostPokexp: 'XP Boost Pokemon',
+  guildBoost: 'Boost da Guild',
+  twitch: 'Bônus Twitch',
+  kick: 'Bônus na Kick',
+  atrasados: 'Boost dos Atrasados',
+  sacrificio: 'Boost do Sacrifício',
+  sacrificioShiny: 'Boost do Sacrifício Shiny',
+  guild: 'Guild no ranking',
+  evento: 'Evento',
+  raid: 'Raid Gigantamax',
+  outros: 'Outro bônus',
+};
+
+interface ParteXp {
+  xpTreinador: number;
+  xpPokemon: number;
+  ativos: BonusAtivo[];
+  atrasados?: AtrasadosNaFaixa;
+}
+
+const fatorValido = (v: unknown) => {
+  const n = Number(v);
+  return Number.isFinite(n) && n > 0 ? n : 1;
+};
+
+function ativosDaParte(p: ParteBonusXp): BonusAtivo[] {
+  const rotulo = ROTULOS_BONUS_XP[p.id] ?? p.id;
+  const ate = Number(p.ate) > 0 ? { ate: Number(p.ate) } : {};
+  const tr = fatorValido(p.tr);
+  const pk = fatorValido(p.pk);
+  if (tr === pk) return tr === 1 ? [] : [{ rotulo, mult: tr, ...ate }];
+  if (tr === 1 || pk === 1) return [{ rotulo, mult: tr === 1 ? pk : tr, ...ate }];
+  return [
+    { rotulo: `${rotulo} treinador`, mult: tr, ...ate },
+    { rotulo: `${rotulo} pokémon`, mult: pk, ...ate },
+  ];
+}
+
+function xpDoServidor(b: BonusXpServidor, e: EntradaMultiplicadores): ParteXp {
+  const produto = (lista: readonly ParteBonusXp[], k: 'tr' | 'pk') =>
+    lista.reduce((m, x) => m * fatorValido(x[k]), 1);
+  const resto = (k: 'tr' | 'pk') => {
+    const r = fatorValido(b[k]) / produto(b.partes, k);
+    return Math.abs(r - 1) < 1e-4 ? 1 : r;
+  };
+  const partes = b.partes.filter((p) => !(Number(p.ate) > 0) || Number(p.ate) > e.agora);
+  const outros = { id: 'outros', tr: resto('tr'), pk: resto('pk') };
+  if (outros.tr !== 1 || outros.pk !== 1) partes.push(outros);
+  const parteAtrasados = partes.find((p) => p.id === 'atrasados');
+  const multAtr = parteAtrasados ? fatorValido(parteAtrasados.tr) : 1;
+  return {
+    xpTreinador: produto(partes, 'tr'),
+    xpPokemon: produto(partes, 'pk'),
+    ativos: partes.flatMap(ativosDaParte),
+    ...(multAtr > 1 && Number(e.atrasadosAlvo) > 0
+      ? { atrasados: { alvo: Number(e.atrasadosAlvo), mult: multAtr } }
+      : {}),
+  };
+}
+
+function xpLocal(e: EntradaMultiplicadores, boost: (chave: string) => number): ParteXp {
   const ativos: BonusAtivo[] = [];
   const vigente = (ate: number | undefined) => (Number(ate) || 0) > e.agora;
-  const boost = (chave: string) => {
-    if (!vigente(e.loja?.boosts?.[chave])) return 1;
-    const mult = e.tiposBoost.find((b) => b.chave === chave)?.mult ?? 1;
-    return Number.isFinite(mult) && mult > 0 ? mult : 1;
-  };
-
   const vip = vigente(e.loja?.vipAte) ? VIP_MULT_XP : 1;
   if (vip !== 1) ativos.push({ rotulo: 'VIP', mult: vip, ate: Number(e.loja?.vipAte) });
-  const boosts = { xp: boost('xp'), pokexp: boost('pokexp'), loot: boost('loot') };
+  const boosts = { xp: boost('xp'), pokexp: boost('pokexp') };
   for (const [chave, mult] of Object.entries(boosts))
     if (mult !== 1)
       ativos.push({
@@ -104,16 +186,48 @@ export function calcularMultiplicadores(e: EntradaMultiplicadores): Multiplicado
     if (evPokemon > 0)
       ativos.push({ rotulo: 'evento de XP pokémon', pct: evPokemon, ate: ateEvento });
   }
-  const farmPct = Math.max(0, Number(e.farmEventoPct) || 0);
-  if (farmPct > 0) ativos.push({ rotulo: 'evento de farm', pct: farmPct });
-
-  const comum = vip * (1 + guildPct / 100) * boostGuild;
+  const multAtr =
+    e.nivelTreinador !== undefined ? multAtrasados(e.atrasadosAlvo, e.nivelTreinador) : 1;
+  if (multAtr !== 1)
+    ativos.push({ rotulo: ROTULOS_BONUS_XP.atrasados ?? 'atrasados', mult: multAtr });
+  const comum = vip * (1 + guildPct / 100) * boostGuild * multAtr;
   return {
     xpTreinador: boosts.xp * comum * (1 + evTreinador / 100),
     xpPokemon: boosts.pokexp * comum * (1 + evPokemon / 100),
-    bonusLootPct: (boosts.loot - 1) * 100 + guildPct + farmPct,
     ativos,
+    ...(multAtr > 1 ? { atrasados: { alvo: Number(e.atrasadosAlvo), mult: multAtr } } : {}),
   };
+}
+
+export function calcularMultiplicadores(e: EntradaMultiplicadores): Multiplicadores {
+  const vigente = (ate: number | undefined) => (Number(ate) || 0) > e.agora;
+  const boost = (chave: string) => {
+    if (!vigente(e.loja?.boosts?.[chave])) return 1;
+    const mult = e.tiposBoost.find((b) => b.chave === chave)?.mult ?? 1;
+    return Number.isFinite(mult) && mult > 0 ? mult : 1;
+  };
+  const xp = e.bonusXp ? xpDoServidor(e.bonusXp, e) : xpLocal(e, boost);
+  const ativos = [...xp.ativos];
+  const loot = boost('loot');
+  if (loot !== 1)
+    ativos.push({ rotulo: 'boost loot', mult: loot, ate: Number(e.loja?.boosts?.loot) });
+  const guildPct = Math.max(0, Number(e.guildBonusPct) || 0);
+  const farmPct = Math.max(0, Number(e.farmEventoPct) || 0);
+  if (farmPct > 0) ativos.push({ rotulo: 'evento de farm', pct: farmPct });
+  return {
+    xpTreinador: xp.xpTreinador,
+    xpPokemon: xp.xpPokemon,
+    bonusLootPct: (loot - 1) * 100 + guildPct + farmPct,
+    ativos,
+    ...(xp.atrasados ? { atrasados: xp.atrasados } : {}),
+  };
+}
+
+export function faixaNoNivel(f: FaixaBonus, nivelTreinador: number): FaixaBonus {
+  if (!f.atrasados || !(f.atrasados.mult > 0)) return f;
+  const fator = multAtrasados(f.atrasados.alvo, nivelTreinador) / f.atrasados.mult;
+  if (fator === 1) return f;
+  return { ...f, xpTreinador: f.xpTreinador * fator, xpPokemon: f.xpPokemon * fator };
 }
 
 function vencimentosFuturos(e: EntradaMultiplicadores): number[] {
@@ -122,6 +236,7 @@ function vencimentosFuturos(e: EntradaMultiplicadores): number[] {
     e.guildBoostAte,
     e.evento?.ate,
     ...Object.values(e.loja?.boosts ?? {}),
+    ...(e.bonusXp?.partes ?? []).map((p) => p.ate),
   ];
   const futuros = candidatos.map(Number).filter((t) => Number.isFinite(t) && t > e.agora);
   return [...new Set(futuros)].toSorted((a, b) => a - b);
@@ -136,6 +251,7 @@ export function faixasDeBonus(e: EntradaMultiplicadores): FaixaBonus[] {
       horas: fim === undefined ? Infinity : (fim - inicio) / MS_HORA,
       xpTreinador: m.xpTreinador,
       xpPokemon: m.xpPokemon,
+      ...(m.atrasados ? { atrasados: m.atrasados } : {}),
     };
   });
 }

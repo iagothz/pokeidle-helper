@@ -1,6 +1,6 @@
 import type { Trecho } from '../domain/coletaDetalhada';
 import type { Sessao } from '../domain/sessao';
-import { faixaEm, type FaixaBonus } from './multiplicadores';
+import { faixaEm, faixaNoNivel, type FaixaBonus } from './multiplicadores';
 import {
   FOLGA_NIVEL_POKEMON,
   horasParaGanhar,
@@ -257,7 +257,8 @@ export function etaPelaCurva(c: CurvaNivel, e: EstadoEta): Eta {
   if (faltam === 0) return { faltam, msAte: 0 };
   let horas = 0;
   for (let passo = 0; passo < MAX_PASSOS_ETA && atualXp() < alvoXp; passo++) {
-    const { faixa, restante } = faixaEm(e.faixas, horas);
+    const { faixa: daHora, restante } = faixaEm(e.faixas, horas);
+    const faixa = faixaNoNivel(daHora, nT);
     const xpHBase = ritmoNoNivel(c, nP).abatesH * e.xpBasePorAbate;
     const xpHP = xpHBase * faixa.xpPokemon;
     const xpHT = xpHBase * faixa.xpTreinador;

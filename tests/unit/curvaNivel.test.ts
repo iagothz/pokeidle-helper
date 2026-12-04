@@ -263,6 +263,25 @@ describe('etaPelaCurva', () => {
     });
     expect(r).toEqual({ faltam: 0, msAte: 0 });
   });
+
+  it('na meta do treinador, os Atrasados acompanham o nível do treinador', () => {
+    const base = {
+      quem: 'treinador' as const,
+      alvo: 3002,
+      treinador: { nivel: 2998, xp: xpTotalDoNivel(2998) },
+      pokemon: { nivel: 320, xp: xpTotalDoNivel(320) },
+      xpBasePorAbate: 43_520,
+    };
+    const comAtrasados = etaPelaCurva(plana, {
+      ...base,
+      faixas: [
+        { horas: Infinity, xpTreinador: 500, xpPokemon: 500, atrasados: { alvo: 5000, mult: 500 } },
+      ],
+    }).msAte!;
+    const trecho = (de: number, ate: number, mult: number) =>
+      ((xpTotalDoNivel(ate) - xpTotalDoNivel(de)) / (xpHPlana * mult)) * 3_600_000;
+    expect(comAtrasados / (trecho(2998, 3000, 500) + trecho(3000, 3002, 10))).toBeCloseTo(1, 6);
+  });
 });
 
 describe('resumirCurva', () => {

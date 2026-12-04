@@ -5,6 +5,7 @@ import {
   VIP_MULT_XP,
   calcularMultiplicadores,
   faixaEm,
+  faixaNoNivel,
   faixasDeBonus,
 } from '../../src/analysis/multiplicadores';
 
@@ -36,9 +37,9 @@ describe('calcularMultiplicadores', () => {
       { rotulo: 'VIP', mult: 1.5, ate: AGORA + 1 },
       { rotulo: 'boost XP treinador', mult: 2, ate: AGORA + 1 },
       { rotulo: 'boost XP pokémon', mult: 1.5, ate: AGORA + 1 },
-      { rotulo: 'boost loot', mult: 1.25, ate: AGORA + 1 },
       { rotulo: 'guild', pct: 10 },
       { rotulo: 'boost da guild', mult: 1.1, ate: AGORA + 1 },
+      { rotulo: 'boost loot', mult: 1.25, ate: AGORA + 1 },
       { rotulo: 'evento de farm', pct: 5 },
     ]);
   });
@@ -128,5 +129,89 @@ describe('faixaEm', () => {
 
   it('lista vazia vira neutra', () => {
     expect(faixaEm([], 3)).toEqual({ faixa: FAIXA_NEUTRA, restante: Infinity });
+  });
+});
+
+describe('bônus de XP do servidor', () => {
+  const bonusXp = {
+    tr: 1500,
+    pk: 1125,
+    partes: [
+      { id: 'vip', tr: 1.5, pk: 1.5 },
+      { id: 'atrasados', tr: 500, pk: 500 },
+      { id: 'boostXp', tr: 2, pk: 1, ate: AGORA + HORA },
+      { id: 'boostPokexp', tr: 1, pk: 1.5, ate: AGORA - 1 },
+    ],
+  };
+
+  it('usa o bônus que o servidor manda no lugar da conta local', () => {
+    const m = calcularMultiplicadores({
+      agora: AGORA,
+      tiposBoost,
+      loja: { vipAte: AGORA + 1, boosts: { xp: AGORA + 1, loot: AGORA + 1 } },
+      bonusXp,
+      atrasadosAlvo: 4000,
+      nivelTreinador: 1200,
+      farmEventoPct: 5,
+    });
+    expect(m.xpTreinador).toBeCloseTo(1500, 8);
+    expect(m.xpPokemon).toBeCloseTo(750, 8);
+    expect(m.bonusLootPct).toBeCloseTo(25 + 5, 10);
+    expect(m.atrasados).toEqual({ alvo: 4000, mult: 500 });
+    expect(m.ativos).toEqual([
+      { rotulo: 'VIP', mult: 1.5 },
+      { rotulo: 'Boost dos Atrasados', mult: 500 },
+      { rotulo: 'XP Boost', mult: 2, ate: AGORA + HORA },
+      { rotulo: 'boost loot', mult: 1.25, ate: AGORA + 1 },
+      { rotulo: 'evento de farm', pct: 5 },
+    ]);
+  });
+
+  it('a diferença entre o total e as partes vira outro bônus', () => {
+    const m = calcularMultiplicadores({
+      agora: AGORA,
+      tiposBoost,
+      bonusXp: { tr: 3, pk: 3, partes: [{ id: 'vip', tr: 1.5, pk: 1.5 }] },
+    });
+    expect(m.xpTreinador).toBeCloseTo(3, 10);
+    expect(m.ativos).toEqual([
+      { rotulo: 'VIP', mult: 1.5 },
+      { rotulo: 'Outro bônus', mult: 2 },
+    ]);
+  });
+
+  it('as faixas seguem o vencimento das partes e levam o alvo dos Atrasados', () => {
+    const faixas = faixasDeBonus({ agora: AGORA, tiposBoost, bonusXp, atrasadosAlvo: 4000 });
+    expect(faixas.map((f) => [f.horas, f.xpTreinador])).toEqual([
+      [1, 1500],
+      [Infinity, 750],
+    ]);
+    expect(faixas.every((f) => f.atrasados?.alvo === 4000)).toBe(true);
+  });
+
+  it('sem o bônus do servidor, aplica os Atrasados pelo nível do treinador', () => {
+    const com = (nivelTreinador: number, atrasadosAlvo: number) =>
+      calcularMultiplicadores({ agora: AGORA, tiposBoost, atrasadosAlvo, nivelTreinador });
+    expect(com(1200, 4000).xpTreinador).toBe(500);
+    expect(com(1200, 4000).xpPokemon).toBe(500);
+    expect(com(3200, 4000).xpTreinador).toBe(10);
+    expect(com(4000, 4000).xpTreinador).toBe(1);
+    expect(com(1200, 4000).atrasados).toEqual({ alvo: 4000, mult: 500 });
+  });
+});
+
+describe('faixaNoNivel', () => {
+  const faixa = {
+    horas: 1,
+    xpTreinador: 750,
+    xpPokemon: 500,
+    atrasados: { alvo: 4000, mult: 500 },
+  };
+
+  it('troca o multiplicador dos Atrasados pelo do nível do treinador', () => {
+    expect(faixaNoNivel(faixa, 2999)).toEqual(faixa);
+    expect(faixaNoNivel(faixa, 3000)).toMatchObject({ xpTreinador: 15, xpPokemon: 10 });
+    expect(faixaNoNivel(faixa, 4000)).toMatchObject({ xpTreinador: 1.5, xpPokemon: 1 });
+    expect(faixaNoNivel(FAIXA_NEUTRA, 5000)).toBe(FAIXA_NEUTRA);
   });
 });

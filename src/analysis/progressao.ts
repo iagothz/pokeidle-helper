@@ -1,4 +1,5 @@
-import { faixaEm, type FaixaBonus } from './multiplicadores';
+import { viradasAtrasados } from './atrasados';
+import { faixaEm, faixaNoNivel, type FaixaBonus } from './multiplicadores';
 
 const MS_HORA = 3_600_000;
 export const FOLGA_NIVEL_POKEMON = 5;
@@ -7,6 +8,18 @@ const REFINO_CUSTO_BASE = 500;
 export function xpTotalDoNivel(nivel: number): number {
   const L = Math.floor(Number(nivel) || 0);
   return L <= 1 ? 0 : Math.round((50 / 3) * (L ** 3 - 6 * L ** 2 + 17 * L - 12));
+}
+
+export function nivelDoXpTotal(xp: number): number {
+  let baixo = 1;
+  let alto = 2;
+  while (xpTotalDoNivel(alto) <= xp) alto *= 2;
+  while (alto - baixo > 1) {
+    const meio = Math.floor((baixo + alto) / 2);
+    if (xpTotalDoNivel(meio) <= xp) baixo = meio;
+    else alto = meio;
+  }
+  return baixo;
 }
 
 export function xpDoNivelSeguinte(nivel: number): number {
@@ -53,10 +66,30 @@ export function horasParaGanhar(
   return horas - inicioHoras;
 }
 
+function horasComAtrasados(xpAtual: number, nivelAlvo: number, ritmo: RitmoXp): number {
+  const xpFim = xpTotalDoNivel(nivelAlvo);
+  const atrasados = ritmo.faixas.find((f) => f.atrasados)?.atrasados;
+  if (ritmo.quem !== 'xpTreinador' || !atrasados)
+    return horasParaGanhar(xpFim - xpAtual, ritmo.xpHBase, ritmo.faixas, ritmo.quem);
+  const limites = viradasAtrasados(atrasados.alvo, nivelDoXpTotal(xpAtual))
+    .map(xpTotalDoNivel)
+    .filter((x) => x > xpAtual && x < xpFim);
+  let horas = 0;
+  let xp = xpAtual;
+  for (const limite of [...limites, xpFim]) {
+    const nivel = nivelDoXpTotal(xp);
+    const faixas = ritmo.faixas.map((f) => faixaNoNivel(f, nivel));
+    horas += horasParaGanhar(limite - xp, ritmo.xpHBase, faixas, ritmo.quem, horas);
+    if (!Number.isFinite(horas)) return Infinity;
+    xp = limite;
+  }
+  return horas;
+}
+
 export function etaComBonus(xpAtual: number, nivelAlvo: number, ritmo: RitmoXp): Eta {
   const faltam = Math.max(0, xpTotalDoNivel(nivelAlvo) - Math.max(0, xpAtual));
   if (faltam === 0) return { faltam, msAte: 0 };
-  const horas = horasParaGanhar(faltam, ritmo.xpHBase, ritmo.faixas, ritmo.quem);
+  const horas = horasComAtrasados(Math.max(0, xpAtual), nivelAlvo, ritmo);
   return { faltam, msAte: Number.isFinite(horas) ? horas * MS_HORA : null };
 }
 
