@@ -143,12 +143,12 @@ export class ServicoAutomacao {
         this.d.log.info('Na Torre Eterna: viagens, reposição e troca de ativo pausadas');
       this.avisouTorre = true;
       this.pausar();
-      if (p.autoBallDex && this.d.jogador()?.vip === false) this.caidos.tique();
+      this.capturarCaidos(p);
       return;
     }
     this.avisouTorre = false;
     this.viagem.tique();
-    if (p.autoBallDex && this.d.jogador()?.vip === false) this.caidos.tique();
+    this.capturarCaidos(p);
     if (p.reposicao.ligada) this.reposicao.tique();
     if (p.melhorAtivo && !this.viagem.status) this.melhorAtivo.tique();
     if (p.topCatch.ligado && this.d.alvosTopCatch) this.caca.tique();
@@ -164,6 +164,11 @@ export class ServicoAutomacao {
       if (p.rotacao.ligada) this.rotacao.tique();
       else this.rotacao.reiniciar();
     }
+  }
+
+  private capturarCaidos(p: PreferenciasAutomacao): void {
+    if (p.bolaSemParar) this.caidos.tique({ todas: true });
+    else if (p.autoBallDex && this.d.jogador()?.vip === false) this.caidos.tique();
   }
 
   aoEventosBatalha(eventos: readonly unknown[]): void {

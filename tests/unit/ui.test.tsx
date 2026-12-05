@@ -16,6 +16,12 @@ import {
   type PreferenciasAutomacao,
 } from '../../src/shared/preferenciasAutomacao';
 import type { ModeloAutomacao } from '../../src/content/automacao/servicoAutomacao';
+import type { ModeloMercado } from '../../src/content/servicoMercado';
+import type { RegistroAnuncio } from '../../src/persistence/repositorioMercado';
+import {
+  PREFERENCIAS_MERCADO_PADRAO,
+  type PreferenciasMercado,
+} from '../../src/shared/preferenciasMercado';
 
 function automacaoFalsa(inicial: PreferenciasAutomacao = PREFERENCIAS_AUTOMACAO_PADRAO) {
   let prefs = inicial;
@@ -41,6 +47,75 @@ function automacaoFalsa(inicial: PreferenciasAutomacao = PREFERENCIAS_AUTOMACAO_
     ],
     pedirTopCatch: vi.fn(),
     pularHuntTopCatch: vi.fn(),
+  };
+}
+
+const anuncioUi = (id: string, preco: number, extra: Partial<RegistroAnuncio> = {}) => ({
+  especieId: 212,
+  nome: 'Scizor',
+  forma: '',
+  nivel: 411,
+  nota: 3.7,
+  ivTotal: 120,
+  qualidade: 1.8,
+  shiny: false,
+  p5: false,
+  refino: 2,
+  lendario: false,
+  mitico: false,
+  id,
+  preco,
+  moeda: 'ouro' as const,
+  qtd: 1,
+  retidoAte: null,
+  expiraEm: null,
+  meu: false,
+  vistoEm: 0,
+  primeiraVez: 0,
+  ultimaVez: 0,
+  faltas: 0,
+  primeiraFaltaEm: null,
+  sumiuEm: null,
+  ...extra,
+});
+
+function mercadoFalso(parcial: Partial<ModeloMercado> = {}) {
+  let prefs: PreferenciasMercado = PREFERENCIAS_MERCADO_PADRAO;
+  let modelo: ModeloMercado = {
+    progresso: {
+      fase: 'parada',
+      pagina: 0,
+      paginasLidas: 0,
+      anuncios: 0,
+      vendas: 0,
+      especies: 0,
+      pausada: false,
+      motivoFim: null,
+    },
+    oportunidades: [],
+    sumidos: [],
+    ultimaVarreduraEm: null,
+    totais: { anunciosAtivos: 0, vendas: 0 },
+    aviso: null,
+    prefs,
+    ...parcial,
+  };
+  const ouvintes = new Set<() => void>();
+  return {
+    definir(m: Partial<ModeloMercado>) {
+      modelo = { ...modelo, ...m };
+      ouvintes.forEach((f) => f());
+    },
+    modelo: () => ({ ...modelo, prefs }),
+    assinar: (f: () => void) => {
+      ouvintes.add(f);
+      return () => ouvintes.delete(f);
+    },
+    varrer: vi.fn(() => true),
+    parar: vi.fn(),
+    salvar: vi.fn((p: PreferenciasMercado) => {
+      prefs = p;
+    }),
   };
 }
 
@@ -121,9 +196,11 @@ function criarApp() {
 function acoesFalsas(
   preferencias: PreferenciasUi = PREFERENCIAS_PADRAO,
   automacao = automacaoFalsa(),
+  mercado: ReturnType<typeof mercadoFalso> | null = mercadoFalso(),
 ) {
   return {
     automacao,
+    mercado,
     preferencias: () => preferencias,
     salvarPreferencias: vi.fn(),
     exportarDados: vi.fn(),
@@ -204,6 +281,13 @@ describe('painel', () => {
     caixas()[0]!.click();
     await esperar(10);
     expect(automacao.salvar).toHaveBeenLastCalledWith(expect.objectContaining({ ligada: true }));
+    const semParar = caixas().find((c) =>
+      c.parentElement?.textContent?.includes('Arremessar sem parar'),
+    )!;
+    semParar.click();
+    await esperar(10);
+    expect(automacao.preferencias().bolaSemParar).toBe(true);
+    expect(raiz.textContent).toContain('Lançar sem Parar');
     const pokeBall = caixas().find((c) => c.parentElement?.textContent?.includes('Poke Ball'))!;
     pokeBall.click();
     await esperar(10);
@@ -1286,5 +1370,137 @@ describe('painel', () => {
     expect(clique).toHaveBeenCalled();
     expect(b.raiz.querySelector('a')).toBeNull();
     clique.mockRestore();
+  });
+});
+
+describe('aba Mercado', () => {
+  async function aguardarTexto(raiz: ShadowRoot, texto: string) {
+    for (let i = 0; i < 150 && !raiz.textContent?.includes(texto); i++) await esperar(10);
+    expect(raiz.textContent).toContain(texto);
+  }
+
+  async function abrir(mercado: ReturnType<typeof mercadoFalso>) {
+    const app = criarApp();
+    const ui = montarInterface(
+      document,
+      app,
+      acoesFalsas(PREFERENCIAS_PADRAO, automacaoFalsa(), mercado),
+    );
+    desmontar = ui.desmontar;
+    clicar(ui.raiz, 'PH');
+    await esperar(10);
+    clicar(ui.raiz, 'Mercado');
+    await esperar(10);
+    return ui.raiz;
+  }
+
+  it('sem dados mostra como começar', async () => {
+    const raiz = await abrir(mercadoFalso());
+    expect(raiz.textContent).toContain('Clique em Varrer');
+  });
+
+  it('aba Mercado: Varrer chama o serviço e mostra progresso e o aviso de não usar o RMT', async () => {
+    const mercado = mercadoFalso();
+    const raiz = await abrir(mercado);
+    clicar(raiz, 'Varrer');
+    expect(mercado.varrer).toHaveBeenCalledTimes(1);
+    mercado.definir({
+      progresso: {
+        fase: 'anuncios',
+        pagina: 4,
+        paginasLidas: 4,
+        anuncios: 96,
+        vendas: 0,
+        especies: 0,
+        pausada: false,
+        motivoFim: null,
+      },
+    });
+    await aguardarTexto(raiz, 'página 5');
+    expect(raiz.textContent).toContain('96 anúncios');
+    expect(raiz.textContent).toContain('Não use o RMT');
+    clicar(raiz, 'Parar');
+    expect(mercado.parar).toHaveBeenCalledTimes(1);
+    mercado.definir({
+      progresso: {
+        fase: 'vendas',
+        pagina: 2,
+        paginasLidas: 12,
+        anuncios: 240,
+        vendas: 60,
+        especies: 9,
+        pausada: true,
+        motivoFim: null,
+      },
+      aviso: 'Falha ao gravar o Mercado no banco local.',
+    });
+    await aguardarTexto(raiz, 'espécie 3 de 9');
+    expect(raiz.textContent).toContain('pausada');
+    expect(raiz.textContent).toContain('Falha ao gravar o Mercado');
+  });
+
+  it('tabela de oportunidades mostra espécie, nível, nota, IV, refino, preço, preço justo, fonte com amostras e margem em ouro e %', async () => {
+    const raiz = await abrir(
+      mercadoFalso({
+        totais: { anunciosAtivos: 100, vendas: 40 },
+        oportunidades: [
+          {
+            anuncio: anuncioUi('1', 37_000_000),
+            preco: { valor: 90_000_000, fonte: 'vendas-grupo', amostras: 4, semCriterios: ['iv'] },
+            margem: 39_400_000,
+            margemPct: 106.5,
+          },
+        ],
+      }),
+    );
+    const linha = raiz
+      .querySelector('table.oportunidades tbody tr')!
+      .textContent!.replace(/\s/g, ' ');
+    for (const t of ['Scizor', '411', '3,7', '120', '+2', '37 mi', '90 mi'])
+      expect(linha).toContain(t);
+    expect(linha).toContain('vendas (grupo) · 4 amostras · sem IV');
+    expect(linha).toContain('39,4 mi');
+    expect(linha).toContain('107%');
+  });
+
+  it('configuração altera margem mínima, dias de anúncio e faixa de preço', async () => {
+    const mercado = mercadoFalso();
+    const raiz = await abrir(mercado);
+    const campo = (rotulo: string) =>
+      [...raiz.querySelectorAll('label')]
+        .find((l) => l.textContent?.includes(rotulo))!
+        .querySelector('input')!;
+    const mudar = async (rotulo: string, valor: string) => {
+      const c = campo(rotulo);
+      c.value = valor;
+      c.dispatchEvent(new Event('change', { bubbles: true }));
+      await esperar(10);
+    };
+    await mudar('Margem mínima', '25');
+    await mudar('Dias de anúncio', '3');
+    await mudar('Preço mín', '1000000');
+    await mudar('Preço máx', '50000000');
+    expect(mercado.salvar).toHaveBeenLastCalledWith({
+      ...PREFERENCIAS_MERCADO_PADRAO,
+      margemMinimaPct: 25,
+      diasAnuncio: 3,
+      precoMin: 1_000_000,
+      precoMax: 50_000_000,
+    });
+    await mudar('Preço máx', '');
+    expect(mercado.salvar).toHaveBeenLastCalledWith(expect.objectContaining({ precoMax: null }));
+  });
+
+  it('lista de sumidos recentes com preço', async () => {
+    const raiz = await abrir(
+      mercadoFalso({
+        totais: { anunciosAtivos: 10, vendas: 0 },
+        sumidos: [anuncioUi('9', 12_500_000, { nome: 'Gengar', nivel: 220, sumiuEm: 1 })],
+      }),
+    );
+    const sumidos = raiz.querySelector('.sumidos')!.textContent!.replace(/\s/g, ' ');
+    expect(sumidos).toContain('Gengar');
+    expect(sumidos).toContain('220');
+    expect(sumidos).toContain('12,5 mi');
   });
 });

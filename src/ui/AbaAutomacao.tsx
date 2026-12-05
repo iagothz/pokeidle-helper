@@ -246,6 +246,19 @@ export function AbaAutomacao({ acoes }: { acoes: AcoesAutomacao }) {
           ? 'VIP: liga o "lançar até capturar" do jogo quando aparece uma espécie sem captura.'
           : 'Sem VIP: arremessa a bola escolhida no painel de caídos do jogo, só nas espécies sem captura.'}
       </p>
+      <div class="controles">
+        <Chave
+          rotulo="Arremessar sem parar"
+          marcado={prefs.bolaSemParar}
+          desabilitado={desligada}
+          aoMudar={(bolaSemParar) => salvar({ bolaSemParar })}
+        />
+      </div>
+      <p class="muted">
+        {
+          'Clica sem parar nos pokémons da janela "Proximidade para capturar" do jogo, em qualquer espécie, um clique a cada 1,1 s, revezando entre eles. Usa a bola escolhida nessa janela e não liga o "Lançar sem Parar".'
+        }
+      </p>
 
       <h2 class="secao">Time</h2>
       <div class="controles">

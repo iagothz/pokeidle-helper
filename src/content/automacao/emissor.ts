@@ -44,6 +44,10 @@ function resumir(c: Comando): string {
       return 'lista do Top Catch';
     case 'ranking.pedir':
       return 'ranking do Top Catch';
+    case 'market.listar':
+      return `mercado p.${c.pagina + 1}`;
+    case 'market.historicoGlobal':
+      return c.busca ? `preços de ${c.busca}` : `preços p.${c.pagina + 1}`;
   }
 }
 

@@ -43,6 +43,14 @@ describe('captura do WebSocket', () => {
     });
   });
 
+  it('deixa passar market e continua barrando chat', () => {
+    const { agenda, publicados, ws } = preparar();
+    ws.receber('{"t":"market","aba":"vitrine","linhas":[]}');
+    ws.receber('{"t":"chat","texto":"oi"}');
+    agenda.executar();
+    expect(publicados.map((p) => (p.dados as { t: string }).t)).toEqual(['market']);
+  });
+
   it('entrega a mensagem intacta ao handler do jogo e só processa depois', () => {
     const { agenda, publicados, ws } = preparar();
     const recebidoPeloJogo: string[] = [];

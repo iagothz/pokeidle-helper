@@ -23,6 +23,14 @@ import {
   type PreferenciasAutomacao,
 } from '../shared/preferenciasAutomacao';
 import type { ResultadoComando } from '../shared/comandos';
+import { RepositorioMercado } from '../persistence/repositorioMercado';
+import { ServicoMercado } from './servicoMercado';
+import { VarreduraMercado } from './varreduraMercado';
+import {
+  CHAVE_PREFERENCIAS_MERCADO,
+  lerPreferenciasMercado,
+  type PreferenciasMercado,
+} from '../shared/preferenciasMercado';
 
 const versao = __VERSAO__;
 const gerenciador = new GerenciadorLog('INFO');
@@ -79,6 +87,7 @@ function salvarPreferenciasAutomacao(p: PreferenciasAutomacao): void {
     ligada: p.ligada,
     viagem: p.viagem,
     autoBallDex: p.autoBallDex,
+    bolaSemParar: p.bolaSemParar,
     melhorAtivo: p.melhorAtivo,
     reposicao: p.reposicao.ligada,
     regras: p.reposicao.regras.length,
@@ -90,11 +99,35 @@ function salvarPreferenciasAutomacao(p: PreferenciasAutomacao): void {
       log.warn('Falha ao salvar preferências de automação', erroParaCtx(erro)),
     );
 }
+let mercadoAtual: PreferenciasMercado = lerPreferenciasMercado(undefined);
+
+async function carregarPreferenciasMercado(): Promise<PreferenciasMercado> {
+  try {
+    const r = await chrome.storage.local.get(CHAVE_PREFERENCIAS_MERCADO);
+    return lerPreferenciasMercado(r[CHAVE_PREFERENCIAS_MERCADO]);
+  } catch (erro) {
+    log.warn('Não foi possível ler as preferências do Mercado', erroParaCtx(erro));
+    return lerPreferenciasMercado(undefined);
+  }
+}
+
+function salvarPreferenciasMercado(p: PreferenciasMercado): void {
+  mercadoAtual = lerPreferenciasMercado(p);
+  log.info('Preferências do Mercado alteradas', { ...mercadoAtual });
+  chrome.storage.local
+    .set({ [CHAVE_PREFERENCIAS_MERCADO]: mercadoAtual })
+    .catch((erro: unknown) =>
+      log.warn('Falha ao salvar preferências do Mercado', erroParaCtx(erro)),
+    );
+}
+
 let backupAgendado: number | null = null;
 const ESPERA_BACKUP_MS = 3_000;
 const BACKUP_PERIODICO_MS = 5 * 60_000;
 const ESPERA_PEDIDO_TOP_CATCH_MS = 3_000;
 const INTERVALO_LISTA_TOP_CATCH_MS = 60_000;
+const SILENCIO_PAUSA_MERCADO_MS = 30_000;
+const TIQUE_MERCADO_MS = 250;
 
 function enviarAoServiceWorker(m: MensagemBackup): Promise<RespostaBackup> {
   return chrome.runtime.sendMessage(m) as Promise<RespostaBackup>;
@@ -153,8 +186,12 @@ async function iniciar() {
 
   let destinoBanco: DestinoLogBanco | null = null;
   let repositorio: RepositorioSessoes | null = null;
+  let repositorioMercado: RepositorioMercado | null = null;
+  let avisoBanco =
+    'O navegador bloqueou o armazenamento local; o histórico só vale até fechar a aba.';
   try {
     const banco = await abrirBanco();
+    repositorioMercado = new RepositorioMercado(banco);
     destinoBanco = new DestinoLogBanco(banco, config.logs);
     gerenciador.adicionarDestino(destinoBanco);
     repositorio = new RepositorioSessoes(banco);
@@ -162,6 +199,7 @@ async function iniciar() {
     if (fechadas) log.info('Sessões da visita anterior fechadas', { fechadas });
   } catch (erro) {
     log.error('IndexedDB indisponível; o histórico não será salvo nesta visita', erroParaCtx(erro));
+    if (erro instanceof Error && /bloqueado/i.test(erro.message)) avisoBanco = erro.message;
   }
 
   const { especies, itens } = await carregarCatalogos(
@@ -187,8 +225,7 @@ async function iniciar() {
       if (preferenciasAtuais.backupAutomatico) agendarBackup();
     },
   });
-  if (!repositorio)
-    app.avisar('O navegador bloqueou o armazenamento local; o histórico só vale até fechar a aba.');
+  if (!repositorio) app.avisar(avisoBanco);
   appParaBackup = app;
   await app.carregarHistorico();
   const preferencias = await carregarPreferencias();
@@ -234,13 +271,40 @@ async function iniciar() {
     log: log.filho('automacao'),
   });
 
+  mercadoAtual = await carregarPreferenciasMercado();
+  let ultimaMensagemEm = 0;
+  const logMercado = log.filho('mercado');
+  const varreduraMercado = new VarreduraMercado({
+    enviar: (c) => automacao.emissor.enviar(c, 'mercado'),
+    agora: () => Date.now(),
+    prefs: () => mercadoAtual,
+    pausada: () =>
+      Date.now() - ultimaMensagemEm > SILENCIO_PAUSA_MERCADO_MS ||
+      (estado.jogador()?.naTorre ?? false),
+    log: logMercado,
+  });
+  const mercado = repositorioMercado
+    ? new ServicoMercado({
+        repo: repositorioMercado,
+        varredura: varreduraMercado,
+        nick: () => estado.jogador()?.nick,
+        agora: () => Date.now(),
+        prefs: () => mercadoAtual,
+        log: logMercado,
+      })
+    : null;
+  if (mercado) await mercado.carregar();
+
   const receber = (e: EnvelopeValido) => {
     if (e.tipo === 'resultadoComando') {
       automacao.aoResultado(e.dados as ResultadoComando);
+      mercado?.aoResultadoComando(e.dados as ResultadoComando);
       return;
     }
     app.receber(e);
     const dados = e.dados as { t?: unknown; ev?: unknown } | null;
+    if (e.tipo === 'mensagem') ultimaMensagemEm = Date.now();
+    if (e.tipo === 'mensagem' && dados?.t === 'market') void mercado?.receber(e.dados);
     if (e.tipo === 'mensagem' && dados?.t === 'welcome')
       window.setTimeout(() => automacao.pedirTopCatch(true), ESPERA_PEDIDO_TOP_CATCH_MS);
     if (e.tipo === 'mensagem' && dados?.t === 'batalha' && Array.isArray(dados.ev))
@@ -255,6 +319,12 @@ async function iniciar() {
       log.error('Falha no ciclo de automação', erroParaCtx(erro));
     }
   }, 250);
+
+  const tiqueMercado = window.setInterval(() => {
+    mercado
+      ?.tique()
+      .catch((erro: unknown) => log.error('Falha no ciclo do Mercado', erroParaCtx(erro)));
+  }, TIQUE_MERCADO_MS);
 
   const checkpoint = window.setInterval(() => app.checkpoint(), 30_000);
   const listaTopCatch = window.setInterval(() => {
@@ -315,6 +385,18 @@ async function iniciar() {
         preferencias: () => automacaoAtual,
         salvar: salvarPreferenciasAutomacao,
       }),
+      mercado: mercado
+        ? {
+            modelo: () => mercado.modelo,
+            assinar: (fn) => mercado.assinar(fn),
+            varrer: () => mercado.varrer(),
+            parar: () => mercado.parar(),
+            salvar: (p) => {
+              salvarPreferenciasMercado(p);
+              void mercado.aoMudarPreferencias();
+            },
+          }
+        : null,
     });
     log.info('Helper iniciado', { versao });
   });
@@ -326,6 +408,7 @@ async function iniciar() {
     clearInterval(descarga);
     clearInterval(backupPeriodico);
     clearInterval(tiqueAutomacao);
+    clearInterval(tiqueMercado);
   };
 }
 

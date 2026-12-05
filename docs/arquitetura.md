@@ -13,7 +13,7 @@ bridge/   (isolado)     ── valida source, origin e envelope (Zod)
         ▼
 content/Aplicacao       ── orquestra domínio, persistência e análise
    ├── domain/          estado do jogo (welcome + deltas), sessões, catálogos
-   ├── persistence/     IndexedDB: sessões e logs
+   ├── persistence/     IndexedDB: sessões, logs e Mercado
    └── analysis/        fórmulas, tipos, taxas, ranking
         ▼
 ui/       (Shadow DOM)  ── painel Preact, atualizado no máximo a cada 250 ms
@@ -50,13 +50,23 @@ O script da página não pode gravar arquivos. `content/backupArquivo.ts` monta 
 
 ## Dados persistidos
 
-Banco IndexedDB `pokeidle-helper`, versão 1:
+Banco IndexedDB `pokeidle-helper`, versão 2:
 
-| Store     | Chave                    | Índices                | Conteúdo                                                       |
-| --------- | ------------------------ | ---------------------- | -------------------------------------------------------------- |
-| `sessoes` | `id` (`<slug>-<inicio>`) | `porHunt`, `porInicio` | Uma `Sessao` (ver `src/domain/sessao.ts`), com `schemaVersion` |
-| `logs`    | autoincremento           | `porSegmento`          | Entradas de log com o número do segmento                       |
-| `meta`    | texto                    | —                      | Segmento de log atual e bytes usados                           |
+| Store             | Chave                    | Índices                      | Conteúdo                                                                                  |
+| ----------------- | ------------------------ | ---------------------------- | ----------------------------------------------------------------------------------------- |
+| `sessoes`         | `id` (`<slug>-<inicio>`) | `porHunt`, `porInicio`       | Uma `Sessao` (ver `src/domain/sessao.ts`), com `schemaVersion`                            |
+| `logs`            | autoincremento           | `porSegmento`                | Entradas de log com o número do segmento                                                  |
+| `meta`            | texto                    | —                            | Segmento de log atual e bytes usados                                                      |
+| `anunciosMercado` | `id` do anúncio          | `porUltimaVez`, `porSumiuEm` | Anúncio em ouro normalizado, com primeira e última vez visto, faltas seguidas e `sumiuEm` |
+| `vendasMercado`   | `chave` (id da venda)    | `porEm`, `porEspecie`        | Venda da Tabela de preços normalizada (sem nicks)                                         |
+
+A versão 2 só cria as duas stores do Mercado; sessões e logs passam intactos.
+
+## Mercado (scanner do RMT)
+
+- `domain/mercado.ts` normaliza as respostas `market` (abas `vitrine` e `historicoGlobal`), só pokémon em ouro, e descarta nicks.
+- `analysis/precoJusto.ts` e `analysis/oportunidadesMercado.ts` são funções puras: preço justo em três degraus (vendas estritas, vendas do grupo com nota ±1 e IV livre, anúncios ativos), todos na mesma faixa de nível e a margem líquida.
+- `content/varreduraMercado.ts` é a máquina de estados dos pedidos (um por vez, 1,5 s entre eles, tempo limite de 8 s, pausa na Torre ou sem mensagens do jogo há 30 s). `content/servicoMercado.ts` grava toda resposta `market` (também as que o jogo pede sozinho), fecha a varredura (sumidos) e recalcula as oportunidades.
 
 As migrações ficam em `MIGRACOES` (`src/persistence/banco.ts`), uma função por versão, sempre aditivas.
 

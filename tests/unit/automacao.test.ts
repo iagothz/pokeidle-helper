@@ -69,6 +69,12 @@ describe('preferências de automação', () => {
     ).toBe(20);
   });
 
+  it('arremessar sem parar vem desligado e aceita true', () => {
+    expect(PREFERENCIAS_AUTOMACAO_PADRAO.bolaSemParar).toBe(false);
+    expect(lerPreferenciasAutomacao({ bolaSemParar: true }).bolaSemParar).toBe(true);
+    expect(lerPreferenciasAutomacao({ bolaSemParar: 'x' }).bolaSemParar).toBe(false);
+  });
+
   it('vêm desligadas por padrão e descartam regras inválidas', () => {
     expect(lerPreferenciasAutomacao(undefined)).toEqual(PREFERENCIAS_AUTOMACAO_PADRAO);
     const p = lerPreferenciasAutomacao({
@@ -213,14 +219,14 @@ describe('auto-ball em espécie fora da pokédex', () => {
 });
 
 describe('fallback de captura pelos caídos', () => {
-  function dom(linhas: [string, string][]) {
+  function dom(linhas: [string, string][], escondida = false) {
     const raiz = document.createElement('div');
-    raiz.innerHTML = `<div id="caidos-lista">${linhas
+    raiz.innerHTML = `<div id="caidos" class="caidos${escondida ? ' hidden' : ''}"><div id="caidos-lista">${linhas
       .map(
         ([slot, nome]) =>
           `<button class="caido" data-slot="${slot}"><span class="caido-quem">${nome} <b>Nv230</b></span></button>`,
       )
-      .join('')}</div>`;
+      .join('')}</div></div>`;
     const cliques: string[] = [];
     for (const b of raiz.querySelectorAll('.caido'))
       b.addEventListener('click', () => cliques.push((b as HTMLElement).dataset.slot!));
@@ -255,6 +261,30 @@ describe('fallback de captura pelos caídos', () => {
       cc.tique();
     }
     expect(cliques).toHaveLength(15);
+  });
+
+  it('sem parar: clica em qualquer caído, sem limite, revezando entre eles', () => {
+    const { doc, cliques } = dom([
+      ['1', 'Pineco'],
+      ['2', 'Desconhecido'],
+    ]);
+    const c = contexto(jogador({ especiesCapturadas: new Set([204]) }));
+    const cc = new CapturaCaidos(c.ctx, doc, (n) => (n === 'Pineco' ? 204 : undefined));
+    for (let i = 0; i < 40; i++) {
+      c.estado.agora = i * 2000;
+      cc.tique({ todas: true });
+    }
+    expect(cliques).toHaveLength(40);
+    expect(cliques.slice(0, 4)).toEqual(['1', '2', '1', '2']);
+  });
+
+  it('ignora a linha que sobra na janela escondida, que o jogo não tira ao esvaziar', () => {
+    const { doc, cliques } = dom([['87', 'Weepinbell']], true);
+    const c = contexto(jogador({ especiesCapturadas: new Set() }));
+    const cc = new CapturaCaidos(c.ctx, doc, () => 70);
+    expect(cc.tique({ todas: true })).toBeNull();
+    expect(cc.tique()).toBeNull();
+    expect(cliques).toEqual([]);
   });
 });
 
@@ -597,6 +627,31 @@ describe('serviço de automação', () => {
     expect(s.modelo().comandos.at(-1)?.situacao).toBe('confirmado');
     s.cancelarViagem();
     expect(s.modelo().ultimaViagem?.fim).toBe('cancelada');
+  });
+
+  it('com "sem parar" clica nos caídos mesmo com VIP e nunca liga o "Lançar sem Parar"', () => {
+    const { log } = logDeTeste();
+    const postados: EnvelopeComando[] = [];
+    const raiz = document.createElement('div');
+    raiz.innerHTML =
+      '<div id="caidos-lista"><button class="caido" data-slot="1"><span class="caido-quem">Metapod <b>Nv16</b></span></button></div>';
+    let clicou = 0;
+    raiz.querySelector('.caido')!.addEventListener('click', () => clicou++);
+    const s = new ServicoAutomacao({
+      preferencias: () => ({ ...PREFERENCIAS_AUTOMACAO_PADRAO, ligada: true, bolaSemParar: true }),
+      jogador: () => jogador({ especiesCapturadas: new Set([11]) }),
+      postar: (e) => postados.push(e),
+      preco: () => 100,
+      melhorDaHunt: () => null,
+      candidatasRotacao: () => [],
+      especiePorNome: () => 11,
+      dom: raiz,
+      agora: () => 0,
+      log,
+    });
+    s.tique();
+    expect(clicou).toBe(1);
+    expect(postados).toHaveLength(0);
   });
 
   it('na Torre Eterna não viaja, não repõe nem troca o ativo, mas segue com a bola', () => {

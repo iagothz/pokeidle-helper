@@ -1,5 +1,6 @@
+import { openDB } from 'idb';
 import { afterEach, describe, expect, it } from 'vitest';
-import { abrirBanco, type Banco } from '../../src/persistence/banco';
+import { MIGRACOES, abrirBanco, type Banco } from '../../src/persistence/banco';
 import { DestinoLogBanco } from '../../src/persistence/destinoLogBanco';
 import { RepositorioSessoes } from '../../src/persistence/repositorioSessoes';
 import { novaSessao } from '../../src/domain/sessao';
@@ -76,5 +77,54 @@ describe('DestinoLogBanco', () => {
     await destino.descarregar();
     await destino.limpar();
     expect(await destino.exportar()).toEqual([]);
+  });
+});
+
+describe('migração do banco', () => {
+  it('migra da versão 1 para a 2 preservando sessões e logs', async () => {
+    const nome = `migra-${contador++}`;
+    const v1 = await openDB(nome, 1, {
+      upgrade(db) {
+        MIGRACOES[1]?.(db as never);
+      },
+    });
+    const sessao = novaSessao('geodude', 'Geodude', 100);
+    await v1.put('sessoes', sessao);
+    await v1.add('logs', { ...entrada(1), segmento: 1 });
+    v1.close();
+    const b = await abrirBanco(nome);
+    abertos.push(b);
+    expect(b.version).toBe(2);
+    expect(await new RepositorioSessoes(b).listar()).toEqual([sessao]);
+    expect(await b.count('logs')).toBe(1);
+    expect([...b.objectStoreNames].sort()).toEqual([
+      'anunciosMercado',
+      'logs',
+      'meta',
+      'sessoes',
+      'vendasMercado',
+    ]);
+  });
+});
+
+describe('abertura do banco com outra aba na versão antiga', () => {
+  it('desiste depois do tempo limite em vez de travar', async () => {
+    const nome = `bloqueado-${contador++}`;
+    const v1 = await openDB(nome, 1, {
+      upgrade(db) {
+        MIGRACOES[1]?.(db as never);
+      },
+    });
+    await expect(abrirBanco(nome, { tempoLimiteMs: 50 })).rejects.toThrow(/bloqueado/i);
+    v1.close();
+  });
+
+  it('a conexão do helper fecha sozinha quando uma versão mais nova pede o banco', async () => {
+    const nome = `cede-${contador++}`;
+    const b = await abrirBanco(nome);
+    const nova = await openDB(nome, 3);
+    expect(nova.version).toBe(3);
+    nova.close();
+    b.close();
   });
 });

@@ -5,6 +5,12 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ## [Não lançado]
 
+### Adicionado
+
+- Aba **Mercado** (só leitura): o botão **Varrer** lê os anúncios em ouro do Mercado da Comunidade e a Tabela de preços de cada espécie anunciada, guarda tudo no banco local (sem nicks) e lista as oportunidades de revenda com preço justo, fonte, amostras e margem líquida (comissão de 15% e diária de anúncio), além dos anúncios que sumiram. A varredura faz um pedido por vez, a cada 1,5 s no mínimo, com teto de páginas, e pausa na Torre Eterna. Navegar no RMT do jogo também alimenta o banco. A ficha do anúncio não diz se o pokémon é lendário ou mítico, então esses seguem a regra comum de reanúncio (nível ≥ 50 e nota ≥ 3,5).
+- Automação **Arremessar sem parar**: clica sem parar nos pokémons da janela "Proximidade para capturar" do jogo, em qualquer espécie e sem limite de tentativas, um clique a cada 1,1 s, revezando entre os caídos. Funciona com ou sem VIP e não liga o "Lançar sem Parar".
+- Banco local na versão 2, com as stores do Mercado; sessões e logs são preservados na migração. Se outra aba do jogo ainda estiver com a versão anterior do helper aberta, o painel avisa para recarregá-la em vez de travar.
+
 ### Corrigido
 
 - Bônus de XP: a extensão calculava o XP só com VIP, boosts da loja, guild e evento, e ignorava o Boost dos Atrasados, o Boost do Sacrifício, os bônus da Twitch e da Kick e a Raid. Agora usa o bônus que o próprio servidor manda (o mesmo do selo "Bônus de XP" do jogo), com o vencimento de cada parte. A conta local fica só para quando o servidor não manda o bônus e também passou a contar os Atrasados.

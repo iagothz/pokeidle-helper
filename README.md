@@ -13,6 +13,7 @@ Extensão para Brave (e outros navegadores Chromium) que acompanha suas hunts no
 - **Economia:** chance de captura por bola de cada espécie da hunt, bolas e gold por captura e a melhor bola, arremessos esperados por shiny, pedras de evolução por hora e tempo até o próximo ovo shiny.
 - **Dicas de tipo:** vantagem ou desvantagem do pokémon ativo contra a hunt, alerta com a fração real de golpes super efetivos recebidos e qual pokémon do seu time rende mais ali.
 - **Automações (opcionais, desligadas por padrão):** viajar para uma hunt com um clique (tenta de novo a cada segundo até o jogo deixar), capturar espécies que faltam na pokédex, repor balls, poções e revives, trocar o ativo pelo melhor da hunt, mudar de hunt quando o nível libera uma nova e farmar um item escolhido na aba Drops (vai para a hunt com mais unidades por hora e ajusta o tier da Outland).
+- **Mercado (só leitura):** com um clique em **Varrer**, lê os anúncios em ouro do Mercado da Comunidade (RMT) e os preços das vendas recentes de cada espécie anunciada, estima o preço justo de cada anúncio (vendas parecidas primeiro, anúncios ativos como reserva) e lista os que dão lucro na revenda depois da comissão de 15% e da diária, além dos anúncios que sumiram (vendidos ou retirados). Comprar e anunciar continuam no jogo, pela sua mão.
 - **Drops:** mapa por item e por hunt, com chance por abate, abates até cair um e quantidade por hora na sua conta. Inclui loot das espécies, exclusivos da Outland pelo tier escolhido, fragmento de ovo shiny e bosses.
 
 Por padrão a extensão é **somente leitura**: observa as mensagens que o jogo já recebe e não envia nada ao servidor. Só envia algo com a chave **Ligar automações** ativa, e mesmo assim apenas as ações da lista branca abaixo.
@@ -21,10 +22,10 @@ Por padrão a extensão é **somente leitura**: observa as mensagens que o jogo 
 
 A seção 5 dos [Termos](https://pokeidle.io/terms) permite automações, desde que não explorem falhas, não burlem limites e não sobrecarreguem o servidor. O helper fica bem longe disso:
 
-- com as automações desligadas (padrão), não envia mensagens pelo WebSocket nem faz requisições aos endpoints do jogo (há teste automatizado para isso);
+- com as automações desligadas (padrão), só envia pedidos de leitura que o próprio jogo também manda: a lista e o ranking do Top Catch e, **apenas quando você clica em Varrer** na aba Mercado, `market.listar` e `market.historicoGlobal`. A varredura faz um pedido por vez, nunca com menos de 1,5 s entre eles, com teto de páginas por varredura (padrão 60) e pausa na Torre Eterna e com o jogo sem conexão. Nenhum outro envio acontece sem a chave **Ligar automações** (há teste automatizado para isso);
 - com as automações ligadas, envia só `hunt.select`, `auto.set`, `shop.buy`, `team.active` e `outland.tier`, as mesmas mensagens que os botões do jogo mandam. A lista branca e os campos são validados de novo no script da página, com no máximo uma mensagem de cada tipo por segundo e 90 por minuto. Cada envio fica no log e na aba **Automação**;
 - não contorna nenhuma trava do jogo: o "lançar até capturar" só é ligado para quem tem VIP (como no jogo); sem VIP, o helper clica no painel de caídos do jogo, como você faria;
-- não compra nada com moeda premium nem interage com outros jogadores;
+- não compra nada com moeda premium; não compra, não vende nem conversa com outros jogadores; só lê o Mercado quando você clica em Varrer;
 - só baixa os arquivos estáticos que o próprio jogo já carrega: `/assets/creatures*.json`, `/assets/creatures-audit-overrides.json`, `/assets/items.json` e `/shared/golpes-planilhas.mjs`. Este último é **lido como texto** para extrair a tabela de golpes; o helper nunca executa código do jogo;
 
 Não use VPN, VPS nem proxy para jogar; os Termos proíbem.
@@ -75,9 +76,11 @@ Cores: uma escala contínua do **vermelho** (ruim) ao **branco** (intermediário
 - **Automação:** chave geral e uma chave por automação.
   - **Viagem:** com ela ligada, clique numa linha da aba **Hunts**. O helper reenvia a troca a cada 1 s (o jogo só deixa trocar depois de 3 s sem receber dano) e para ao chegar, depois de 60 s, se você trocar de hunt manualmente ou clicar em **Cancelar**.
   - **Captura:** quando aparece uma espécie sem captura na pokédex, com VIP liga o "lançar até capturar" do jogo (que desliga sozinho depois da captura); sem VIP, arremessa a bola escolhida no painel de caídos, só nessas espécies.
+  - **Arremessar sem parar:** clica nos pokémons da janela "Proximidade para capturar", em qualquer espécie e sem limite de tentativas, um clique a cada 1,1 s, revezando entre eles, com a bola escolhida nessa janela (com ou sem VIP). Gasta bola em todo caído.
   - **Time:** ao chegar numa hunt, troca o ativo pelo "melhor" da aba Hunts.
   - **Rotação:** viaja para a melhor hunt liberada por lucro/h, XP/h ou maior nível quando o nível do treinador libera uma hunt nova e a cada N minutos (padrão 15). Hunts a até X% da melhor (padrão 5%) contam como empate e vence a de maior lucro/h (ou XP/h, se o critério for lucro).
   - **Reposição:** marque os itens da loja; quando o estoque cai abaixo do mínimo (padrão 200), compra até o alvo (padrão 1000), sem gastar a reserva de gold, no máximo uma compra por item a cada 30 s.
+- **Mercado:** clique em **Varrer** e não use o RMT do jogo até a varredura terminar (as páginas se misturam). Primeiro lê os anúncios em ouro do mais barato ao mais caro, dentro da faixa de preço escolhida, depois pede a Tabela de preços de cada espécie vista, começando pelas que têm mais anúncios. A tabela mostra espécie, nível, nota, IV, refino, preço, preço justo (mediana de vendas da mesma espécie, shiny e P5, mesmo refino e mesma faixa de nível; primeiro com nota a até 0,5 e IV a até 15 pontos, e, se faltarem amostras, com nota a até 1 e qualquer IV) com a fonte e o número de amostras, e a margem `0,85 × justo − preço − 100.000 × dias de anúncio` em ouro e em %. Ficam de fora anúncios seus, em retenção, com mais de uma unidade e os que o jogo não deixa reanunciar (nível < 50 ou nota < 3,5, salvo shiny e P5). Um anúncio só conta como sumido depois de faltar em duas varreduras seguidas. Navegar no RMT sem varrer também alimenta o banco.
 - **Opções:** backup em arquivo (automático ao fechar cada sessão ou manual), importar backup, exportar seus dados e os logs em JSON, mudar o nível de log, limpar o histórico e conferir se o jogo manda os dados de combate do seu ativo.
 
 Sessões com menos de 3 min ativos são descartadas. O custo dos consumíveis usa o preço de NPC (`npcPrice`) e o `priceGold` das bolas, o mesmo critério do painel SESSÃO do jogo.
@@ -143,7 +146,7 @@ A permissão `downloads` existe só para isso; o service worker grava apenas ess
 
 ## Privacidade
 
-Tudo fica no seu navegador: as sessões e os logs no IndexedDB de `pokeidle.io` e a configuração e as preferências do painel (posição, minimizado, aba, filtros) no `chrome.storage.local`. Antes de qualquer processamento, a captura remove campos como `token`, `email`, `cpf`, `carteira` e `ip`. Nada é enviado a lugar nenhum.
+Tudo fica no seu navegador: as sessões, os logs e os anúncios e vendas do Mercado (sem nick de vendedor ou comprador) no IndexedDB de `pokeidle.io` e a configuração e as preferências do painel (posição, minimizado, aba, filtros) no `chrome.storage.local`. Antes de qualquer processamento, a captura remove campos como `token`, `email`, `cpf`, `carteira` e `ip`. Nada é enviado a lugar nenhum.
 
 ## Limitações conhecidas
 
@@ -156,4 +159,5 @@ Tudo fica no seu navegador: as sessões e os logs no IndexedDB de `pokeidle.io` 
 - A chance de captura não inclui boosts aplicados pelo servidor (Capture Boost, Kick, Prey, Safari); compare com a sua taxa real mostrada na mesma aba.
 - A autonomia supõe o ritmo de consumo atual e só aparece depois de 5 min ativos e 3 usos de cada item; bolas aparecem na tabela mas não limitam a permanência.
 - A sugestão do melhor pokémon do time vem da simulação. Sem dados de espécie, cai para uma heurística por tipo (dano causado ÷ √dano recebido, com redutor de nível).
+- O Mercado não sabe se um pokémon é lendário ou mítico (a ficha do anúncio não diz): esses só aparecem como oportunidade quando têm nível ≥ 50 e nota ≥ 3,5. As vendas de cada espécie vêm de uma página da Tabela de preços (as 30 mais recentes); anúncios guardados somem do banco 30 dias depois da última vez vistos e vendas, depois de 60 dias.
 - Em **Opções → Dados de combate do ativo** dá para ver se o jogo está mandando IVs, qualidade e stats do seu ativo; sem eles o simulador usa médias.

@@ -35,6 +35,7 @@ import {
 } from './Resumo';
 import { estimar, recomendar, valorEstimado } from '../analysis/recomendacao';
 import { AbaAutomacao, usarModeloAutomacao, type AcoesAutomacao } from './AbaAutomacao';
+import { AbaMercado, type AcoesMercado } from './AbaMercado';
 import { usarArraste } from './arraste';
 import { FiltrosContexto, usarFiltros } from './filtros';
 import { comSinal, curto, duracao, fracao, numero } from './formatar';
@@ -52,6 +53,7 @@ export interface AcoesPainel {
   fazerBackup(): Promise<RespostaBackup>;
   importarBackup(textos: string[]): Promise<ResultadoImportacao>;
   automacao: AcoesAutomacao;
+  mercado: AcoesMercado | null;
 }
 
 function textoImportacao(r: ResultadoImportacao): string {
@@ -152,6 +154,7 @@ const ABAS_MAIS: readonly (readonly [Aba, string])[] = [
   ['bestiario', 'Bestiário'],
   ['historico', 'Histórico'],
   ['automacao', 'Automação'],
+  ['mercado', 'Mercado'],
   ['opcoes', 'Opções'],
 ];
 
@@ -967,6 +970,7 @@ export function Painel({ app, acoes }: { app: Aplicacao; acoes: AcoesPainel }) {
                 {aba === 'topcatch' ? <AbaTopCatch app={app} automacao={acoes.automacao} /> : null}
                 {aba === 'bestiario' ? <AbaBestiario app={app} /> : null}
                 {aba === 'automacao' ? <AbaAutomacao acoes={acoes.automacao} /> : null}
+                {aba === 'mercado' ? <AbaMercado acoes={acoes.mercado} /> : null}
                 {aba === 'time' ? <AbaTime app={app} modelo={modelo} /> : null}
                 {aba === 'progresso' ? <AbaProgresso modelo={modelo} /> : null}
                 {aba === 'economia' ? <AbaEconomia modelo={modelo} /> : null}

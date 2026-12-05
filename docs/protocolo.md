@@ -162,3 +162,18 @@ Para a hunt atual, o helper junta as sessões salvas e a ao vivo:
 ## Metas de nível pela curva
 
 Com a curva da hunt atual (ver "Progressão por nível"), o tempo até um nível-alvo do treinador ou do ativo é simulado por eventos: a cada passo o ativo ganha o XP/h da curva no nível dele, o treinador ganha esse XP × (XP/h do treinador ÷ XP/h do ativo na sessão), e o próximo evento é quem sobe de nível primeiro. O ativo não passa de treinador + 5; travado, só o treinador avança. Sem curva, vale o ritmo constante da sessão ou da simulação.
+
+## Mercado da Comunidade (RMT)
+
+Conferido no jogo 1.519.0. As amostras sem nicks ficam em `tests/fixtures/mercado-*.json`.
+
+Pedidos (cliente → servidor):
+
+- `market.listar`: objeto completo dos filtros da vitrine. Para pokémon em ouro por menor preço, `tipo: 'pokemon'`, `moeda: 'gold'` e `ordem: 'baratos'`. Os filtros numéricos (`nivelMin`, `precoMin`, `precoMax`, `ivHpMin` etc.) vão como texto, vazio quando não usados. `pagina` começa em 0 e `especieId` é 0.
+- `market.historicoGlobal`: `{ pagina, seq, tipo: 'pokemon', moeda: 'gold' }`, com `busca`, `elemento`, `soShiny`, `soP5` e `ordem` opcionais. A Tabela de preços mostra as vendas de pokémon dos últimos 30 dias, de todos os jogadores.
+
+Respostas (servidor → cliente), sempre `{ t: 'market', aba }`:
+
+- `aba: 'vitrine'`: `total` (anúncios no filtro), `pagina`, `porPagina` (24), `ordem` e `linhas`. Cada linha traz `id`, `preco`, `moeda` (`gold` ou `orb` para Gemas), `qtd`, `dias`, `estado`, `criadoEm`, `compravelEm` (fim da retenção), `expiraEm`, `vendedor`, `vendedorId` e a `ficha` completa.
+- `aba: 'historicoGlobal'`: `pagina`, `porPagina` (30), `temMais`, `seq` e `linhas`. Cada linha traz `id`, `descricao`, `tipo`, `moeda`, `bruto` (o valor pago), `em`, `vendedor`, `comprador` e a `ficha`.
+- `ficha`: `speciesId`, `nome`, `level`, `nota`, `ivs`, `ivTotal`, `quality`, `potencia` (P1 a P5), `shiny`, `refino` e `refinoTotal`, `tmAoe`, `tmElemental`, `poder`, `stats`, `looktype`, `caughtBy`. Não há campo de forma, de Mega nem de lendário/mítico.

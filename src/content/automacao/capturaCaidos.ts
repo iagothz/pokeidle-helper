@@ -1,6 +1,8 @@
 import type { ContextoAutomacao } from './contexto';
 
 export const SELETOR_CAIDOS = '#caidos-lista .caido';
+const SELETOR_JANELA = '#caidos';
+const CLASSE_ESCONDIDA = 'hidden';
 export const INTERVALO_CLIQUE_MS = 1_100;
 export const MAXIMO_CLIQUES_POR_CAIDO = 15;
 
@@ -25,32 +27,44 @@ export class CapturaCaidos {
     private readonly especiePorNome: (nome: string) => number | undefined,
   ) {}
 
-  tique(): string | null {
+  tique(opcoes: { todas?: boolean } = {}): string | null {
     const j = this.ctx.jogador();
     if (!j) return null;
-    const agora = this.ctx.agora();
+    const todas = opcoes.todas ?? false;
     const vistos = new Set<string>();
-    let clicado: string | null = null;
+    let escolhido: {
+      linha: HTMLElement;
+      slot: string;
+      nome: string | null;
+      feitos: number;
+    } | null = null;
     for (const linha of this.raiz.querySelectorAll(SELETOR_CAIDOS)) {
+      if (linha.closest(SELETOR_JANELA)?.classList.contains(CLASSE_ESCONDIDA)) continue;
       const slot = (linha as HTMLElement).dataset?.slot ?? '';
       vistos.add(slot);
-      if (clicado || agora - this.ultimoClique < INTERVALO_CLIQUE_MS) continue;
       const nome = nomeDoCaido(linha);
-      const especie = nome ? this.especiePorNome(nome) : undefined;
-      if (especie === undefined || j.especiesCapturadas.has(especie)) continue;
       const feitos = this.cliques.get(slot) ?? 0;
-      if (feitos >= MAXIMO_CLIQUES_POR_CAIDO) continue;
-      (linha as HTMLElement).click();
-      this.cliques.set(slot, feitos + 1);
-      this.ultimoClique = agora;
-      clicado = nome;
-      this.ctx.log.info('Bola arremessada em caído fora da pokédex', {
-        especie,
-        slot,
-        tentativa: feitos + 1,
-      });
+      if (!todas) {
+        const especie = nome ? this.especiePorNome(nome) : undefined;
+        if (especie === undefined || j.especiesCapturadas.has(especie)) continue;
+        if (feitos >= MAXIMO_CLIQUES_POR_CAIDO) continue;
+      }
+      if (!escolhido || feitos < escolhido.feitos)
+        escolhido = { linha: linha as HTMLElement, slot, nome, feitos };
     }
     for (const slot of this.cliques.keys()) if (!vistos.has(slot)) this.cliques.delete(slot);
-    return clicado;
+    const agora = this.ctx.agora();
+    if (!escolhido || agora - this.ultimoClique < INTERVALO_CLIQUE_MS) return null;
+    escolhido.linha.click();
+    this.cliques.set(escolhido.slot, escolhido.feitos + 1);
+    this.ultimoClique = agora;
+    this.ctx.log.info(
+      todas ? 'Bola arremessada em caído' : 'Bola arremessada em caído fora da pokédex',
+      {
+        slot: escolhido.slot,
+        tentativa: escolhido.feitos + 1,
+      },
+    );
+    return escolhido.nome;
   }
 }

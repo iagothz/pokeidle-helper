@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { instalarComandos } from '../../src/capture/comandos';
 import { instalarCaptura } from '../../src/capture/hook';
 import {
+  COMANDOS_DE_LEITURA,
   LimitadorComandos,
   ORIGEM_COMANDO,
   VERSAO_COMANDO,
@@ -9,6 +10,7 @@ import {
   type ResultadoComando,
 } from '../../src/shared/comandos';
 import { criarJanelaFalsa, type FakeWebSocket } from '../helpers/fakeWebSocket';
+import pedidosMercado from '../fixtures/mercado-pedidos.json';
 
 const ORIGEM = 'https://pokeidle.io';
 
@@ -85,6 +87,37 @@ describe('esquema de comandos', () => {
     expect(esquemaComando.safeParse({ t: 'shop.buy', kind: 'casa', id: 1, qty: 1 }).success).toBe(
       false,
     );
+  });
+});
+
+describe('pedidos de leitura do Mercado', () => {
+  const { listar, historico } = pedidosMercado;
+
+  it('aceita market.listar e market.historicoGlobal exatamente como o jogo envia', () => {
+    expect(esquemaComando.safeParse(listar).success).toBe(true);
+    expect(esquemaComando.safeParse(historico).success).toBe(true);
+    expect(
+      esquemaComando.safeParse({ ...listar, pagina: 0, precoMin: '1000000', precoMax: '55000000' })
+        .success,
+    ).toBe(true);
+    expect(esquemaComando.safeParse({ ...historico, busca: 'Scizor' }).success).toBe(true);
+  });
+
+  it('recusa market.listar com tipo diferente de pokemon, moeda de gemas, campo extra ou página fora de 0..500', () => {
+    expect(esquemaComando.safeParse({ ...listar, tipo: 'item' }).success).toBe(false);
+    expect(esquemaComando.safeParse({ ...listar, moeda: 'orb' }).success).toBe(false);
+    expect(esquemaComando.safeParse({ ...listar, comprar: 1 }).success).toBe(false);
+    expect(esquemaComando.safeParse({ ...listar, pagina: 501 }).success).toBe(false);
+    expect(esquemaComando.safeParse({ ...listar, pagina: -1 }).success).toBe(false);
+    expect(esquemaComando.safeParse({ ...listar, precoMax: 'abc' }).success).toBe(false);
+    expect(esquemaComando.safeParse({ ...historico, tipo: 'item' }).success).toBe(false);
+    expect(esquemaComando.safeParse({ ...historico, moeda: 'orb' }).success).toBe(false);
+    expect(esquemaComando.safeParse({ ...historico, id: 1 }).success).toBe(false);
+  });
+
+  it('pedidos do mercado são de leitura', () => {
+    expect(COMANDOS_DE_LEITURA.has('market.listar')).toBe(true);
+    expect(COMANDOS_DE_LEITURA.has('market.historicoGlobal')).toBe(true);
   });
 });
 

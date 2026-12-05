@@ -36,6 +36,7 @@ Faça com o Brave Shields **ligado**.
 - [ ] **Viagem:** clicar numa hunt liberada logo depois de levar dano; a linha mostra "indo (n)" e a troca acontece uns 3 s depois. Conferir "Última viagem: … chegou".
 - [ ] **Viagem:** clicar numa hunt e, antes de chegar, trocar de hunt pelo mapa do jogo: a viagem termina como "troca manual".
 - [ ] **Captura (VIP):** numa hunt com espécie sem captura na pokédex, ligar "Capturar espécies que faltam" e ver o "lançar até capturar" acender no painel de automações do jogo; depois da captura, confirmar que o jogo desliga sozinho.
+- [ ] **Arremessar sem parar:** ligar a chave e ver as bolas saindo nos pokémons da janela "Proximidade para capturar", inclusive em espécies já capturadas, sem o "Lançar sem Parar" do jogo acender.
 - [ ] **Captura (sem VIP):** escolher a bola no painel de caídos; quando cair uma espécie sem captura, ver a bola sendo arremessada (uma a cada ~1 s) e nenhuma nas espécies já capturadas.
 - [ ] **Reposição:** marcar uma bola com estoque abaixo de 200, fora do Centro; conferir se a compra até 1000 acontece. Se o jogo recusar fora do Centro, anotar e exportar os logs.
 - [ ] **Reposição:** com reserva de gold maior que o gold atual, nada é comprado e o log registra "Gold insuficiente para repor".

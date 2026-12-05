@@ -12,6 +12,7 @@ export const ABAS_PAINEL = [
   'bestiario',
   'historico',
   'automacao',
+  'mercado',
   'opcoes',
 ] as const;
 export type AbaPainel = (typeof ABAS_PAINEL)[number];

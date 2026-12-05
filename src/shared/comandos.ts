@@ -60,6 +60,72 @@ export const esquemaRankingPedir = z.strictObject({
   aba: z.literal('capturas'),
 });
 
+const numeroTexto = z.union([z.literal(''), z.string().regex(/^\d{1,15}(\.\d{1,4})?$/)]);
+const paginaMercado = z.number().int().min(0).max(500);
+const CAMPOS_FAIXA_MERCADO = [
+  'nivelMin',
+  'nivelMax',
+  'potenciaMin',
+  'potenciaMax',
+  'qualidadeMin',
+  'qualidadeMax',
+  'notaMin',
+  'notaMax',
+  'bstMin',
+  'bstMax',
+  'precoMin',
+  'precoMax',
+  'ivHpMin',
+  'ivHpMax',
+  'ivAtkMin',
+  'ivAtkMax',
+  'ivDefMin',
+  'ivDefMax',
+  'ivSpAtkMin',
+  'ivSpAtkMax',
+  'ivSpDefMin',
+  'ivSpDefMax',
+  'ivSpdMin',
+  'ivSpdMax',
+] as const;
+const faixasMercado = Object.fromEntries(CAMPOS_FAIXA_MERCADO.map((c) => [c, numeroTexto])) as {
+  [K in (typeof CAMPOS_FAIXA_MERCADO)[number]]: typeof numeroTexto;
+};
+
+export const esquemaMarketListar = z.strictObject({
+  t: z.literal('market.listar'),
+  tipo: z.literal('pokemon'),
+  moeda: z.literal('gold'),
+  busca: z.string().max(40),
+  ordem: z.literal('baratos'),
+  criterios: z.array(z.string().max(20)).max(0),
+  elementos: z.array(z.string().max(20)).max(0),
+  tiposUnidos: z.boolean(),
+  categoria: z.literal(''),
+  soShiny: z.boolean(),
+  soP5: z.boolean(),
+  soMega: z.boolean(),
+  soLendario: z.boolean(),
+  soTmElemental: z.boolean(),
+  soTmAoe: z.boolean(),
+  semOutland: z.boolean(),
+  ...faixasMercado,
+  pagina: paginaMercado,
+  especieId: z.literal(0),
+});
+
+export const esquemaMarketHistoricoGlobal = z.strictObject({
+  t: z.literal('market.historicoGlobal'),
+  pagina: paginaMercado,
+  seq: z.number().int().min(0).max(1_000_000_000),
+  tipo: z.literal('pokemon'),
+  moeda: z.literal('gold'),
+  busca: z.string().max(40).optional(),
+});
+
+export type ComandoMarketListar = z.infer<typeof esquemaMarketListar>;
+export type ComandoMarketHistoricoGlobal = z.infer<typeof esquemaMarketHistoricoGlobal>;
+
 export const esquemaComando = z.discriminatedUnion('t', [
   esquemaHuntSelect,
   esquemaAutoSet,
@@ -68,6 +134,8 @@ export const esquemaComando = z.discriminatedUnion('t', [
   esquemaOutlandTier,
   esquemaTopCatchPedir,
   esquemaRankingPedir,
+  esquemaMarketListar,
+  esquemaMarketHistoricoGlobal,
 ]);
 
 export type Comando = z.infer<typeof esquemaComando>;
@@ -80,11 +148,15 @@ export const TIPOS_COMANDO: readonly TipoComando[] = [
   'outland.tier',
   'topcatch.pedir',
   'ranking.pedir',
+  'market.listar',
+  'market.historicoGlobal',
 ];
 
 export const COMANDOS_DE_LEITURA: ReadonlySet<TipoComando> = new Set([
   'topcatch.pedir',
   'ranking.pedir',
+  'market.listar',
+  'market.historicoGlobal',
 ]);
 
 export const esquemaEnvelopeComando = z.strictObject({
