@@ -5,7 +5,7 @@ import type { PreferenciasAutomacao, RegraReposicao } from '../../shared/prefere
 import type { AlvoTopCatch } from '../../analysis/topCatch';
 import { AutoBallDex } from './autoBallDex';
 import { CacaTopCatch, type StatusCaca } from './cacaTopCatch';
-import { CapturaCaidos, type RaizDom } from './capturaCaidos';
+import { CapturaCaidos, escolherBolaCaidos } from './capturaCaidos';
 import type { ContextoAutomacao } from './contexto';
 import { Emissor, type RegistroComando } from './emissor';
 import { FarmItem, type DestinoFarm } from './farmItem';
@@ -25,7 +25,6 @@ export interface DependenciasAutomacao {
   destinoFarm?: (item: string) => DestinoFarm | null;
   semanaTopCatch?: () => string | null;
   alvosTopCatch?: (pulados: ReadonlySet<string>) => AlvoTopCatch[] | null;
-  dom: RaizDom;
   agora?: () => number;
   log: Logger;
 }
@@ -65,7 +64,10 @@ export class ServicoAutomacao {
     };
     this.viagem = new Viagem(this.ctx);
     this.autoBall = new AutoBallDex(this.ctx);
-    this.caidos = new CapturaCaidos(this.ctx, d.dom, d.especiePorNome);
+    this.caidos = new CapturaCaidos(this.ctx, d.especiePorNome, () => {
+      const j = d.jogador();
+      return j ? escolherBolaCaidos(j, p().bolaCaidos, (k, id) => d.preco(k, id)) : null;
+    });
     this.reposicao = new Reposicao(this.ctx, {
       regras: () => p().reposicao.regras,
       reservaGold: () => p().reposicao.reservaGold,
@@ -172,6 +174,7 @@ export class ServicoAutomacao {
   }
 
   aoEventosBatalha(eventos: readonly unknown[]): void {
+    this.caidos.aoEventos(eventos);
     const p = this.d.preferencias();
     if (!p.ligada || !p.autoBallDex) return;
     for (const ev of eventos) {

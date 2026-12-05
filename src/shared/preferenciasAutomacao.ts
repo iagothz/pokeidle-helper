@@ -26,6 +26,7 @@ export interface PreferenciasAutomacao {
   viagem: boolean;
   autoBallDex: boolean;
   bolaSemParar: boolean;
+  bolaCaidos: number | null;
   melhorAtivo: boolean;
   reposicao: { ligada: boolean; reservaGold: number; regras: RegraReposicao[] };
   rotacao: {
@@ -45,6 +46,7 @@ export const PREFERENCIAS_AUTOMACAO_PADRAO: Readonly<PreferenciasAutomacao> =
     viagem: true,
     autoBallDex: false,
     bolaSemParar: false,
+    bolaCaidos: null,
     melhorAtivo: false,
     reposicao: { ligada: false, reservaGold: 0, regras: [] },
     rotacao: {
@@ -74,6 +76,7 @@ const esquema = z.object({
   viagem: z.boolean().catch(true),
   autoBallDex: z.boolean().catch(false),
   bolaSemParar: z.boolean().catch(false),
+  bolaCaidos: z.number().int().positive().max(1_000_000_000).nullable().catch(null),
   melhorAtivo: z.boolean().catch(false),
   reposicao: z
     .object({

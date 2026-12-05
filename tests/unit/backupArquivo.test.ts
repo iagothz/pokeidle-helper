@@ -1,5 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
-import { enviarBackup, importarTextos, prepararPartes } from '../../src/content/backupArquivo';
+import {
+  enviarBackup,
+  importarTextos,
+  pastaDaConta,
+  prepararPartes,
+} from '../../src/content/backupArquivo';
 import { lerBackup, montarBackup } from '../../src/domain/backup';
 import { novaSessao } from '../../src/domain/sessao';
 import { logDeTeste } from '../helpers/log';
@@ -41,6 +46,17 @@ describe('enviarBackup', () => {
     expect(memoria.entradas.some((e) => e.msg === 'Backup gravado')).toBe(true);
   });
 
+  it('envia a pasta da conta quando o nick é conhecido', async () => {
+    const { log } = logDeTeste();
+    const enviar = vi.fn(async () => ({ ok: true as const, arquivos: [] }));
+    await enviarBackup(montarBackup(sessoes, '0.8.0', 1), enviar, log, 'Iagoth');
+    expect(enviar).toHaveBeenCalledWith({
+      tipo: 'backup',
+      partes: expect.any(Array),
+      conta: 'Iagoth',
+    });
+  });
+
   it('registra WARN quando o service worker recusa ou falha', async () => {
     const { log, memoria } = logDeTeste();
     const recusa = await enviarBackup(
@@ -56,6 +72,20 @@ describe('enviarBackup', () => {
     );
     expect(falha).toEqual({ ok: false, erro: 'sem worker' });
     expect(memoria.entradas.filter((e) => e.nivel === 'WARN')).toHaveLength(2);
+  });
+});
+
+describe('pastaDaConta', () => {
+  it('troca o que não é letra, número, _ ou - e limita a 32 caracteres', () => {
+    expect(pastaDaConta('Iagoth')).toBe('Iagoth');
+    expect(pastaDaConta('Ash Ketchum!')).toBe('Ash_Ketchum_');
+    expect(pastaDaConta('../x')).toBe('___x');
+    expect(pastaDaConta('a'.repeat(40))).toBe('a'.repeat(32));
+  });
+
+  it('sem nick não há pasta de conta', () => {
+    expect(pastaDaConta(undefined)).toBeUndefined();
+    expect(pastaDaConta('')).toBeUndefined();
   });
 });
 

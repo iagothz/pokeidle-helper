@@ -130,9 +130,11 @@ function SecaoBackup({
       </div>
       <p class="muted">
         Grava todas as sessões em{' '}
-        {['Downloads', 'pokeidle-helper', 'pokeidle-helper-backup.json'].join(BARRA)} (sobrescreve o
-        anterior). Desmarque para parar os downloads automáticos; o botão continua funcionando.
-        Importar mescla sem duplicar.
+        {['Downloads', 'pokeidle-helper', '<nick da conta>', 'pokeidle-helper-backup.json'].join(
+          BARRA,
+        )}{' '}
+        (sobrescreve o anterior da mesma conta; cada conta tem a sua pasta). Desmarque para parar os
+        downloads automáticos; o botão continua funcionando. Importar mescla sem duplicar.
       </p>
       {mensagem ? <p class="dica">{mensagem}</p> : null}
     </>

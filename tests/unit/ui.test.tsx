@@ -288,6 +288,22 @@ describe('painel', () => {
     await esperar(10);
     expect(automacao.preferencias().bolaSemParar).toBe(true);
     expect(raiz.textContent).toContain('Lançar sem Parar');
+    expect(raiz.textContent).toContain('modo economia');
+    const bolaCaidos = raiz.querySelector(
+      'select[aria-label="Bola dos caídos"]',
+    ) as HTMLSelectElement;
+    expect([...bolaCaidos.options].map((o) => o.textContent)).toEqual([
+      'A mais barata que você tiver',
+      'Poke Ball (150)',
+    ]);
+    bolaCaidos.value = '1';
+    bolaCaidos.dispatchEvent(new Event('change'));
+    await esperar(10);
+    expect(automacao.preferencias().bolaCaidos).toBe(1);
+    bolaCaidos.value = '';
+    bolaCaidos.dispatchEvent(new Event('change'));
+    await esperar(10);
+    expect(automacao.preferencias().bolaCaidos).toBeNull();
     const pokeBall = caixas().find((c) => c.parentElement?.textContent?.includes('Poke Ball'))!;
     pokeBall.click();
     await esperar(10);
@@ -1345,7 +1361,13 @@ describe('painel', () => {
     expect(acoes.fazerBackup).toHaveBeenCalled();
     const caminho = ['Downloads', 'pokeidle-helper', 'pokeidle-helper-backup.json'].join('\\');
     expect(ui.raiz.textContent).toContain(`Backup gravado em ${caminho}`);
-    expect(ui.raiz.textContent).toContain(`${caminho} (sobrescreve`);
+    const porConta = [
+      'Downloads',
+      'pokeidle-helper',
+      '<nick da conta>',
+      'pokeidle-helper-backup.json',
+    ].join('\\');
+    expect(ui.raiz.textContent).toContain(`${porConta} (sobrescreve`);
     const entrada = ui.raiz.querySelector('input[type="file"]') as HTMLInputElement;
     const arquivo = new File(['{"sessoes":[]}'], 'backup.json', { type: 'application/json' });
     Object.defineProperty(entrada, 'files', { value: [arquivo] });

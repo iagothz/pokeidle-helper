@@ -9,7 +9,13 @@ import {
   type PreferenciasAutomacao,
 } from '../../src/shared/preferenciasAutomacao';
 import { AutoBallDex, pacoteAutoSet } from '../../src/content/automacao/autoBallDex';
-import { CapturaCaidos } from '../../src/content/automacao/capturaCaidos';
+import {
+  CapturaCaidos,
+  INTERVALO_CLIQUE_MS,
+  MAXIMO_CLIQUES_POR_CAIDO,
+  TEMPO_NO_CHAO_MS,
+  escolherBolaCaidos,
+} from '../../src/content/automacao/capturaCaidos';
 import type { ContextoAutomacao } from '../../src/content/automacao/contexto';
 import { Emissor } from '../../src/content/automacao/emissor';
 import { MelhorAtivo } from '../../src/content/automacao/melhorAtivo';
@@ -218,73 +224,138 @@ describe('auto-ball em espécie fora da pokédex', () => {
   });
 });
 
-describe('fallback de captura pelos caídos', () => {
-  function dom(linhas: [string, string][], escondida = false) {
-    const raiz = document.createElement('div');
-    raiz.innerHTML = `<div id="caidos" class="caidos${escondida ? ' hidden' : ''}"><div id="caidos-lista">${linhas
-      .map(
-        ([slot, nome]) =>
-          `<button class="caido" data-slot="${slot}"><span class="caido-quem">${nome} <b>Nv230</b></span></button>`,
-      )
-      .join('')}</div></div>`;
-    const cliques: string[] = [];
-    for (const b of raiz.querySelectorAll('.caido'))
-      b.addEventListener('click', () => cliques.push((b as HTMLElement).dataset.slot!));
-    return { doc: raiz, cliques };
+describe('captura pelos caídos sem a tela do jogo', () => {
+  const morte = (slot: number, nome: string) => ({ k: 'morte', quem: 'selvagem', slot, nome });
+  const comandos = (c: ReturnType<typeof contexto>) =>
+    c.enviados.map((x) => (x.t === 'ball.throw' ? `${x.slot}:${x.ballId}` : x.t));
+
+  function preparar(
+    j: Jogador,
+    porNome: (n: string) => number | undefined = () => undefined,
+    bola: () => number | null = () => 4,
+  ) {
+    const c = contexto(j);
+    const cc = new CapturaCaidos(c.ctx, porNome, bola);
+    return { c, cc };
   }
 
-  it('clica só em espécies fora da pokédex, uma por intervalo', () => {
-    const { doc, cliques } = dom([
-      ['1', 'Pineco'],
-      ['2', 'Sunkern'],
-      ['3', 'Desconhecido'],
-    ]);
-    const c = contexto(jogador({ vip: false, especiesCapturadas: new Set([204]) }));
+  it('arremessa pelo evento de morte, só em espécies fora da pokédex, uma por intervalo', () => {
     const porNome = new Map([
       ['pineco', 204],
       ['sunkern', 191],
     ]);
-    const cc = new CapturaCaidos(c.ctx, doc, (n) => porNome.get(n.toLowerCase()));
+    const { c, cc } = preparar(jogador({ vip: false, especiesCapturadas: new Set([204]) }), (n) =>
+      porNome.get(n.toLowerCase()),
+    );
+    cc.aoEventos([morte(1, 'Pineco'), morte(2, 'Sunkern'), morte(3, 'Desconhecido')]);
     expect(cc.tique()).toBe('Sunkern');
     expect(cc.tique()).toBeNull();
-    c.estado.agora = 2000;
+    c.estado.agora = INTERVALO_CLIQUE_MS;
     cc.tique();
-    expect(cliques).toEqual(['2', '2']);
+    expect(comandos(c)).toEqual(['2:4', '2:4']);
   });
 
-  it('desiste depois do máximo de cliques no mesmo caído', () => {
-    const { doc, cliques } = dom([['1', 'Sunkern']]);
-    const c = contexto(jogador({ vip: false, especiesCapturadas: new Set() }));
-    const cc = new CapturaCaidos(c.ctx, doc, () => 191);
+  it('ignora morte do seu pokémon, do safari e sem slot', () => {
+    const { c, cc } = preparar(jogador());
+    cc.aoEventos([
+      { k: 'morte', quem: 'jogador' },
+      { ...morte(5, 'Pineco'), safari: true },
+      { k: 'morte', quem: 'selvagem', nome: 'Pineco' },
+      null,
+      'x',
+    ]);
+    expect(cc.tique({ todas: true })).toBeNull();
+    expect(c.enviados).toEqual([]);
+  });
+
+  it('o caído some depois de 30 s no chão', () => {
+    const { c, cc } = preparar(jogador());
+    cc.aoEventos([morte(9, 'Pineco')]);
+    c.estado.agora = TEMPO_NO_CHAO_MS;
+    expect(cc.tique({ todas: true })).toBeNull();
+  });
+
+  it('tira o caído da lista quando é capturado, quando foge e ao trocar de hunt', () => {
+    const { c, cc } = preparar(jogador());
+    cc.aoEventos([morte(1, 'Pineco'), morte(2, 'Sunkern'), morte(3, 'Oddish')]);
+    cc.tique({ todas: true });
+    cc.aoEventos([{ k: 'bola', ballId: 4, slot: 3, sucesso: true }]);
+    c.estado.agora = 2_000;
+    cc.tique({ todas: true });
+    cc.aoEventos([
+      { k: 'bola', ballId: 4, slot: 2, sucesso: false },
+      { k: 'fugiu', nome: 'Sunkern', level: 30 },
+    ]);
+    c.estado.agora = 4_000;
+    cc.tique({ todas: true });
+    cc.aoEventos([{ k: 'hunt', slug: 'b' }]);
+    c.estado.agora = 6_000;
+    expect(cc.tique({ todas: true })).toBeNull();
+    expect(comandos(c)).toEqual(['3:4', '2:4', '1:4']);
+  });
+
+  it('desiste depois do máximo de arremessos no mesmo caído', () => {
+    const { c, cc } = preparar(jogador({ vip: false, especiesCapturadas: new Set() }), () => 191);
+    cc.aoEventos([morte(1, 'Sunkern')]);
     for (let i = 0; i < 30; i++) {
-      c.estado.agora = i * 2000;
+      c.estado.agora = i * 1_100;
       cc.tique();
     }
-    expect(cliques).toHaveLength(15);
+    expect(c.enviados).toHaveLength(MAXIMO_CLIQUES_POR_CAIDO);
   });
 
-  it('sem parar: clica em qualquer caído, sem limite, revezando entre eles', () => {
-    const { doc, cliques } = dom([
-      ['1', 'Pineco'],
-      ['2', 'Desconhecido'],
-    ]);
-    const c = contexto(jogador({ especiesCapturadas: new Set([204]) }));
-    const cc = new CapturaCaidos(c.ctx, doc, (n) => (n === 'Pineco' ? 204 : undefined));
-    for (let i = 0; i < 40; i++) {
-      c.estado.agora = i * 2000;
+  it('sem parar: arremessa em qualquer caído, revezando entre eles', () => {
+    const { c, cc } = preparar(jogador({ especiesCapturadas: new Set([204]) }), (n) =>
+      n === 'Pineco' ? 204 : undefined,
+    );
+    cc.aoEventos([morte(1, 'Pineco'), morte(2, 'Desconhecido')]);
+    for (let i = 0; i < 4; i++) {
+      c.estado.agora = i * 1_100;
       cc.tique({ todas: true });
     }
-    expect(cliques).toHaveLength(40);
-    expect(cliques.slice(0, 4)).toEqual(['1', '2', '1', '2']);
+    expect(comandos(c)).toEqual(['2:4', '1:4', '2:4', '1:4']);
   });
 
-  it('ignora a linha que sobra na janela escondida, que o jogo não tira ao esvaziar', () => {
-    const { doc, cliques } = dom([['87', 'Weepinbell']], true);
-    const c = contexto(jogador({ especiesCapturadas: new Set() }));
-    const cc = new CapturaCaidos(c.ctx, doc, () => 70);
-    expect(cc.tique({ todas: true })).toBeNull();
-    expect(cc.tique()).toBeNull();
-    expect(cliques).toEqual([]);
+  it('sem bola não arremessa e avisa uma vez', () => {
+    const { c, cc } = preparar(
+      jogador(),
+      () => undefined,
+      () => null,
+    );
+    cc.aoEventos([morte(1, 'Pineco')]);
+    cc.tique({ todas: true });
+    c.estado.agora = 2_000;
+    cc.tique({ todas: true });
+    expect(c.enviados).toEqual([]);
+    expect(c.memoria.entradas.filter((e) => e.nivel === 'WARN')).toHaveLength(1);
+  });
+});
+
+describe('escolha da bola dos caídos', () => {
+  const preco = (_k: string, id: number) => ({ 1: 50, 2: 300, 4: 1_200 })[id];
+
+  it('usa a bola escolhida enquanto houver estoque', () => {
+    expect(escolherBolaCaidos(jogador({ bolas: { '2': 5, '4': 9 } }), 4, preco)).toBe(4);
+  });
+
+  it('sem escolha, ou sem estoque da escolhida, usa a mais barata que tiver', () => {
+    const j = jogador({ bolas: { '1': 0, '2': 5, '4': 9 } });
+    expect(escolherBolaCaidos(j, null, preco)).toBe(2);
+    expect(escolherBolaCaidos(jogador({ bolas: { '2': 5, '4': 0 } }), 4, preco)).toBe(2);
+    expect(escolherBolaCaidos(jogador({ bolas: { '9': 1, '7': 1 } }), null, () => undefined)).toBe(
+      7,
+    );
+  });
+
+  it('sem nenhuma bola devolve null', () => {
+    expect(escolherBolaCaidos(jogador({ bolas: { '1': 0 } }), null, preco)).toBeNull();
+  });
+
+  it('a preferência da bola vem vazia e só aceita id positivo', () => {
+    expect(PREFERENCIAS_AUTOMACAO_PADRAO.bolaCaidos).toBeNull();
+    expect(lerPreferenciasAutomacao({ bolaCaidos: 4 }).bolaCaidos).toBe(4);
+    expect(lerPreferenciasAutomacao({ bolaCaidos: -1 }).bolaCaidos).toBeNull();
+    expect(lerPreferenciasAutomacao({ bolaCaidos: 'x' }).bolaCaidos).toBeNull();
   });
 });
 
@@ -590,7 +661,6 @@ describe('serviço de automação', () => {
       melhorDaHunt: () => null,
       candidatasRotacao: () => [],
       especiePorNome: () => undefined,
-      dom: { querySelectorAll: () => [] },
       agora: () => agora,
       log,
     });
@@ -629,28 +699,29 @@ describe('serviço de automação', () => {
     expect(s.modelo().ultimaViagem?.fim).toBe('cancelada');
   });
 
-  it('com "sem parar" clica nos caídos mesmo com VIP e nunca liga o "Lançar sem Parar"', () => {
+  it('com "sem parar" arremessa nos caídos do evento de morte, mesmo com VIP, sem ligar o "Lançar sem Parar"', () => {
     const { log } = logDeTeste();
     const postados: EnvelopeComando[] = [];
-    const raiz = document.createElement('div');
-    raiz.innerHTML =
-      '<div id="caidos-lista"><button class="caido" data-slot="1"><span class="caido-quem">Metapod <b>Nv16</b></span></button></div>';
-    let clicou = 0;
-    raiz.querySelector('.caido')!.addEventListener('click', () => clicou++);
     const s = new ServicoAutomacao({
       preferencias: () => ({ ...PREFERENCIAS_AUTOMACAO_PADRAO, ligada: true, bolaSemParar: true }),
-      jogador: () => jogador({ especiesCapturadas: new Set([11]) }),
+      jogador: () => jogador({ especiesCapturadas: new Set([11]), bolas: { '2': 3, '4': 8 } }),
       postar: (e) => postados.push(e),
-      preco: () => 100,
+      preco: (_k, id) => id * 100,
       melhorDaHunt: () => null,
       candidatasRotacao: () => [],
       especiePorNome: () => 11,
-      dom: raiz,
       agora: () => 0,
       log,
     });
+    s.aoEventosBatalha([{ k: 'morte', quem: 'selvagem', slot: 1318, nome: 'Metapod' }]);
     s.tique();
-    expect(clicou).toBe(1);
+    expect(postados.map((p) => p.comando)).toEqual([{ t: 'ball.throw', ballId: 2, slot: 1318 }]);
+  });
+
+  it('com a chave geral desligada não arremessa nos caídos', () => {
+    const { s, postados } = servico({ bolaSemParar: true });
+    s.aoEventosBatalha([{ k: 'morte', quem: 'selvagem', slot: 1, nome: 'Metapod' }]);
+    s.tique();
     expect(postados).toHaveLength(0);
   });
 
@@ -673,7 +744,6 @@ describe('serviço de automação', () => {
       melhorDaHunt: () => '2',
       candidatasRotacao: () => [{ slug: 'h200', nivel: 200, lucroH: 1, xpH: 99, goldH: 1 }],
       especiePorNome: () => undefined,
-      dom: { querySelectorAll: () => [] },
       agora: () => 0,
       log,
     });

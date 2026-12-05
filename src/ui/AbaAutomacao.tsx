@@ -244,7 +244,7 @@ export function AbaAutomacao({ acoes }: { acoes: AcoesAutomacao }) {
       <p class="muted">
         {modelo.vip
           ? 'VIP: liga o "lançar até capturar" do jogo quando aparece uma espécie sem captura.'
-          : 'Sem VIP: arremessa a bola escolhida no painel de caídos do jogo, só nas espécies sem captura.'}
+          : 'Sem VIP: arremessa nos pokémons caídos, só nas espécies sem captura.'}
       </p>
       <div class="controles">
         <Chave
@@ -254,9 +254,33 @@ export function AbaAutomacao({ acoes }: { acoes: AcoesAutomacao }) {
           aoMudar={(bolaSemParar) => salvar({ bolaSemParar })}
         />
       </div>
+      <div class="controles">
+        <label>
+          Bola dos caídos
+          <select
+            aria-label="Bola dos caídos"
+            value={prefs.bolaCaidos === null ? '' : String(prefs.bolaCaidos)}
+            disabled={desligada}
+            onChange={(e) => {
+              const v = (e.target as HTMLSelectElement).value;
+              salvar({ bolaCaidos: v === '' ? null : Number(v) });
+            }}
+          >
+            <option value="">A mais barata que você tiver</option>
+            {acoes
+              .itensCompraveis()
+              .filter((i) => i.kind === 'ball')
+              .map((i) => (
+                <option key={i.id} value={String(i.id)}>
+                  {`${i.nome} (${numero(i.estoque)})`}
+                </option>
+              ))}
+          </select>
+        </label>
+      </div>
       <p class="muted">
         {
-          'Clica sem parar nos pokémons da janela "Proximidade para capturar" do jogo, em qualquer espécie, um clique a cada 1,1 s, revezando entre eles. Usa a bola escolhida nessa janela e não liga o "Lançar sem Parar".'
+          'Arremessa nos pokémons caídos pelo aviso de derrota que o jogo manda, sem precisar da janela "Proximidade para capturar": funciona no modo economia, sem renderizar o jogo. "Sem parar" arremessa em qualquer espécie, um a cada 1,1 s, revezando entre os caídos, e não liga o "Lançar sem Parar". Se a bola escolhida acabar, usa a mais barata que você tiver.'
         }
       </p>
 

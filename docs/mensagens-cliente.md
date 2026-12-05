@@ -4,7 +4,7 @@ Levantamento estático do `app.js` do jogo: todas as chamadas a `enviar(obj)`, a
 
 São **240 tipos** (campo `t`). Os campos listados são as chaves do objeto literal; `?` marca campo opcional e `a|b` campos alternativos. Tipos montados fora da chamada (`regra.mensagem`, `HIST_MODOS[...].msg`, `pacoteAutoSet`, `enviarFormacao`, `pedirAoServidorGinasio`, `enviarAcao`, `confirmarTroca`, `vendaDepotDaTela`) foram resolvidos à mão e aparecem com a origem _(indireto)_.
 
-Com as automações desligadas (padrão), o helper não envia nenhuma destas mensagens. Ligadas, envia apenas `hunt.select`, `auto.set`, `shop.buy`, `team.active` e `outland.tier` (lista branca em `src/shared/comandos.ts`; ver [plano-automacoes.md](plano-automacoes.md)).
+Com as automações desligadas (padrão), o helper não envia nenhuma destas mensagens. Ligadas, envia apenas `hunt.select`, `auto.set`, `shop.buy`, `ball.throw`, `team.active` e `outland.tier` (lista branca em `src/shared/comandos.ts`; ver [plano-automacoes.md](plano-automacoes.md)).
 
 ## Observações
 

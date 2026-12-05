@@ -37,6 +37,33 @@ describe('gravarBackup', () => {
   });
 });
 
+describe('pasta por conta', () => {
+  it('grava as partes numa subpasta com o nick da conta', async () => {
+    const d = downloadsFalso();
+    const r = await gravarBackup(['{"a":1}', '{"b":2}'], d, async () => {}, 'Iagoth');
+    expect(nomeDaParte(0, 'Iagoth')).toBe(`${PASTA_BACKUP}/Iagoth/pokeidle-helper-backup.json`);
+    expect(nomeDaParte(1, 'Iagoth')).toBe(
+      `${PASTA_BACKUP}/Iagoth/pokeidle-helper-backup-parte-2.json`,
+    );
+    expect(r).toEqual([nomeDaParte(0, 'Iagoth'), nomeDaParte(1, 'Iagoth')]);
+    expect(d.download).toHaveBeenCalledWith(
+      expect.objectContaining({ filename: nomeDaParte(0, 'Iagoth') }),
+    );
+  });
+
+  it('a mensagem leva a conta até o nome do arquivo e recusa conta fora do padrão', async () => {
+    const ID = 'ext';
+    const d = downloadsFalso();
+    expect(
+      await tratarMensagem({ tipo: 'backup', partes: ['{}'], conta: 'Iagoths' }, { id: ID }, ID, d),
+    ).toEqual({ ok: true, arquivos: [nomeDaParte(0, 'Iagoths')] });
+    for (const conta of ['../fora', 'a/b', '', 'x'.repeat(33)])
+      expect(
+        await tratarMensagem({ tipo: 'backup', partes: ['{}'], conta }, { id: ID }, ID, d),
+      ).toEqual({ ok: false, erro: 'mensagem inválida' });
+  });
+});
+
 describe('gravarBackup silencioso', () => {
   function downloadsCompleto(estados: string[] = ['complete']) {
     const chamadas: string[] = [];

@@ -145,7 +145,7 @@ async function principal() {
     const textoBackup = await painel.locator('.dica', { hasText: /Backup/ }).innerText();
     assert.match(
       textoBackup,
-      /Backup gravado em Downloads\\pokeidle-helper\\pokeidle-helper-backup\.json/,
+      /Backup gravado em Downloads\\pokeidle-helper\\(?:[\w-]+\\)?pokeidle-helper-backup\.json/,
       `o service worker deve gravar o backup (veio: ${textoBackup})`,
     );
 

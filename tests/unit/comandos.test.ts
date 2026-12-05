@@ -88,6 +88,18 @@ describe('esquema de comandos', () => {
       false,
     );
   });
+
+  it('aceita ball.throw como o jogo envia e recusa slot ou bola inválidos', () => {
+    expect(esquemaComando.safeParse({ t: 'ball.throw', ballId: 4, slot: 1318 }).success).toBe(true);
+    expect(esquemaComando.safeParse({ t: 'ball.throw', ballId: 4, slot: 0 }).success).toBe(true);
+    expect(esquemaComando.safeParse({ t: 'ball.throw', ballId: 0, slot: 1 }).success).toBe(false);
+    expect(esquemaComando.safeParse({ t: 'ball.throw', ballId: 4, slot: -1 }).success).toBe(false);
+    expect(esquemaComando.safeParse({ t: 'ball.throw', ballId: 4, slot: 1.5 }).success).toBe(false);
+    expect(
+      esquemaComando.safeParse({ t: 'ball.throw', ballId: 4, slot: 1, extra: 1 }).success,
+    ).toBe(false);
+    expect(COMANDOS_DE_LEITURA.has('ball.throw')).toBe(false);
+  });
 });
 
 describe('pedidos de leitura do Mercado', () => {

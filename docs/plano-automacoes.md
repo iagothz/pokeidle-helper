@@ -4,15 +4,15 @@ Status: **implementado**, falta o teste manual no jogo. Referência das mensagen
 
 ## Escopo
 
-| #   | Automação                                    | Como age                                                                           | Padrão    |
-| --- | -------------------------------------------- | ---------------------------------------------------------------------------------- | --------- |
-| 0   | Base: canal de comandos, chave geral, limite | —                                                                                  | desligada |
-| 1   | Viagem com nova tentativa (clique na hunt)   | `hunt.select { slug }` a cada 1 s                                                  | ligada\*  |
-| 2   | Captura de espécie fora da pokédex           | VIP: `auto.set { autoBallAteCapturar: true }`; sem VIP: clique no painel de caídos | desligada |
-| 3   | Reposição de balls, poções e revives         | `shop.buy { kind, id, qty }`                                                       | desligada |
-| 4   | Trocar o ativo pelo melhor da hunt           | `team.active { pokemonId }`                                                        | desligada |
-| 5   | Rotação de hunts                             | viagem (1) quando o nível libera uma hunt nova                                     | desligada |
-| 6   | Farmar item (aba Drops)                      | viagem (1) para a melhor hunt do item e `outland.tier { tier }` na Outland         | desligada |
+| #   | Automação                                    | Como age                                                                      | Padrão    |
+| --- | -------------------------------------------- | ----------------------------------------------------------------------------- | --------- |
+| 0   | Base: canal de comandos, chave geral, limite | —                                                                             | desligada |
+| 1   | Viagem com nova tentativa (clique na hunt)   | `hunt.select { slug }` a cada 1 s                                             | ligada\*  |
+| 2   | Captura de espécie fora da pokédex           | VIP: `auto.set { autoBallAteCapturar: true }`; sem VIP: `ball.throw` no caído | desligada |
+| 3   | Reposição de balls, poções e revives         | `shop.buy { kind, id, qty }`                                                  | desligada |
+| 4   | Trocar o ativo pelo melhor da hunt           | `team.active { pokemonId }`                                                   | desligada |
+| 5   | Rotação de hunts                             | viagem (1) quando o nível libera uma hunt nova                                | desligada |
+| 6   | Farmar item (aba Drops)                      | viagem (1) para a melhor hunt do item e `outland.tier { tier }` na Outland    | desligada |
 
 \* Só age quando você clica numa hunt; depende da chave geral.
 
@@ -20,7 +20,8 @@ Fora do escopo: tudo que gasta moeda premium ou envolve outros jogadores (`loja.
 
 ## Decisões do jogador
 
-- Captura sem VIP: em vez do auto-ball nativo (que o jogo trava para VIP), o helper clica nas linhas do painel "Proximidade para capturar" (`#caidos-lista .caido`), o mesmo clique que o jogador faria, só nas espécies sem captura.
+- Captura sem VIP: em vez do auto-ball nativo (que o jogo trava para VIP), o helper envia o mesmo `ball.throw` que o clique no painel "Proximidade para capturar" enviaria, só nas espécies sem captura.
+- Caídos sem a tela: no modo economia o jogo apaga o painel e o servidor para de mandar `campo`, mas o evento `batalha` `morte` continua trazendo `slot` e `nome`. O helper guarda esses caídos por 30 s (tempo no chão do jogo) e tira da lista com `bola` `sucesso: true`, `fugiu` depois do arremesso e troca de hunt. Conferido em 05/12/2026: o servidor aceita `ball.throw` com a economia ligada.
 - Rotação: gatilho é o nível do treinador liberar uma hunt nova (`level >= hunt.nivel`, mesma regra do jogo); o jogador escolhe o critério (lucro/h, XP/h ou maior nível).
 - Reposição: mínimo 200, alvo 1000, sem reserva de gold por padrão, desligada por padrão.
 - Versão do jogo: as automações não são bloqueadas quando a versão difere da validada; o aviso de versão do painel continua.
@@ -29,7 +30,7 @@ Fora do escopo: tudo que gasta moeda premium ou envolve outros jogadores (`loja.
 
 - Toda escrita do jogo passa por `enviar(obj)` → `ws.send(JSON.stringify(obj))`.
 - `auto.set` sempre leva todos os campos de `CAMPOS_AUTO_SET` (o helper replica `pacoteAutoSet`).
-- O clique nos caídos chama `enviar({ t: 'ball.throw', ballId: bolaEscolhida(), slot })`; a bola é a selecionada no próprio painel.
+- O clique nos caídos chama `enviar({ t: 'ball.throw', ballId: bolaEscolhida(), slot })`. O helper envia o mesmo pacote; a bola é a da preferência "Bola dos caídos" ou, sem ela, a mais barata com estoque. Bola sem estoque é ignorada em silêncio pelo servidor.
 - Pokédex: `estado.pokedex[<chave>].c` = capturas. Espécies de Outland usam outra chave (`chavePokedex`) e podem ser vistas como "não capturadas".
 - Troca de ativo: o cliente espera 3 s entre trocas; o helper espera 3,5 s.
 - **A confirmar no teste manual:** `autoBallAteCapturar` desliga sozinho depois da captura; o servidor aceita `shop.buy` fora do Centro.
@@ -42,7 +43,7 @@ UI (aba Automação, clique na aba Hunts)
 content/automacao/ServicoAutomacao   tique a cada 250 ms + eventos de batalha
    ├── viagem.ts        loop 1 s até huntSlug == alvo; para em 60 s, cancelamento ou troca manual
    ├── autoBallDex.ts   spawn de espécie sem captura → auto.set (só VIP)
-   ├── capturaCaidos.ts sem VIP: clique em caído sem captura (1 a cada 1,1 s, até 15 por caído)
+   ├── capturaCaidos.ts caídos pelo evento de morte e ball.throw (1 a cada 1,1 s, até 15 por caído)
    ├── reposicao.ts     estoque < mínimo → shop.buy até o alvo (reserva de gold, 30 s por item)
    ├── melhorAtivo.ts   ao chegar na hunt → team.active do "melhor" do ranking (até 3 tentativas)
    └── rotacao.ts       nível liberou hunt nova → viagem para a melhor pelo critério

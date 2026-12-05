@@ -10,7 +10,7 @@ import { DestinoConsole, GerenciadorLog, erroParaCtx, type NivelLog } from '../s
 import { baixarJson, montarInterface } from '../ui/montar';
 import { Aplicacao } from './aplicacao';
 import { carregarCatalogos } from './carregarCatalogos';
-import { enviarBackup, importarTextos, type MensagemBackup } from './backupArquivo';
+import { enviarBackup, importarTextos, pastaDaConta, type MensagemBackup } from './backupArquivo';
 import type { RespostaBackup } from '../background/gravadorBackup';
 import type { EnvelopeValido } from '../bridge/receptor';
 import type { Sessao } from '../domain/sessao';
@@ -133,8 +133,15 @@ function enviarAoServiceWorker(m: MensagemBackup): Promise<RespostaBackup> {
   return chrome.runtime.sendMessage(m) as Promise<RespostaBackup>;
 }
 
+let nickParaBackup: () => string | undefined = () => undefined;
+
 function fazerBackup(app: Aplicacao): Promise<RespostaBackup> {
-  return enviarBackup(app.backupCompleto(), enviarAoServiceWorker, log.filho('backup'));
+  return enviarBackup(
+    app.backupCompleto(),
+    enviarAoServiceWorker,
+    log.filho('backup'),
+    pastaDaConta(nickParaBackup()),
+  );
 }
 
 let appParaBackup: Aplicacao | null = null;
@@ -208,6 +215,7 @@ async function iniciar() {
     log.filho('catalogo'),
   );
   const estado = new EstadoJogo(log.filho('estado'));
+  nickParaBackup = () => estado.jogador()?.nick;
   const memoria = new Map<string, Sessao>();
   const app = new Aplicacao({
     config,
@@ -267,7 +275,6 @@ async function iniciar() {
     destinoFarm: (item) => app.destinoFarm(item, automacaoAtual.outlandTier),
     semanaTopCatch: () => app.semanaTopCatch(),
     alvosTopCatch: (pulados) => app.alvosTopCatch(pulados),
-    dom: document,
     log: log.filho('automacao'),
   });
 

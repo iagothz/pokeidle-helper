@@ -2,6 +2,7 @@ import * as z from 'zod';
 
 export const PASTA_BACKUP = 'pokeidle-helper';
 const MAX_PARTES = 20;
+export const PADRAO_CONTA = /^[A-Za-z0-9_-]{1,32}$/;
 const BLOCO = 0x8000;
 const MAX_CONSULTAS = 50;
 const INTERVALO_CONSULTA_MS = 100;
@@ -25,6 +26,7 @@ const esperarMs: Esperar = (ms) => new Promise((ok) => setTimeout(ok, ms));
 const esquemaMensagem = z.object({
   tipo: z.literal('backup'),
   partes: z.array(z.string()).min(1).max(MAX_PARTES),
+  conta: z.string().regex(PADRAO_CONTA).optional(),
 });
 
 export type RespostaBackup = { ok: true; arquivos: string[] } | { ok: false; erro: string };
@@ -37,9 +39,10 @@ export function base64Utf8(texto: string): string {
   return btoa(binario);
 }
 
-export function nomeDaParte(indice: number): string {
+export function nomeDaParte(indice: number, conta?: string): string {
   const sufixo = indice === 0 ? '' : `-parte-${indice + 1}`;
-  return `${PASTA_BACKUP}/pokeidle-helper-backup${sufixo}.json`;
+  const pasta = conta ? `${PASTA_BACKUP}/${conta}` : PASTA_BACKUP;
+  return `${pasta}/pokeidle-helper-backup${sufixo}.json`;
 }
 
 async function terminou(downloads: ApiDownloads, id: number, esperar: Esperar): Promise<boolean> {
@@ -65,13 +68,14 @@ export async function gravarBackup(
   partes: readonly string[],
   downloads: ApiDownloads,
   esperar: Esperar = esperarMs,
+  conta?: string,
 ): Promise<string[]> {
   await downloads.setUiOptions?.({ enabled: false });
   try {
     const arquivos: string[] = [];
     const ids: number[] = [];
     for (const [i, texto] of partes.entries()) {
-      const filename = nomeDaParte(i);
+      const filename = nomeDaParte(i, conta);
       ids.push(
         await downloads.download({
           url: `data:application/json;base64,${base64Utf8(texto)}`,
@@ -99,7 +103,10 @@ export async function tratarMensagem(
   const res = esquemaMensagem.safeParse(mensagem);
   if (!res.success) return { ok: false, erro: 'mensagem inválida' };
   try {
-    return { ok: true, arquivos: await gravarBackup(res.data.partes, downloads) };
+    return {
+      ok: true,
+      arquivos: await gravarBackup(res.data.partes, downloads, esperarMs, res.data.conta),
+    };
   } catch (erro) {
     return { ok: false, erro: erro instanceof Error ? erro.message : String(erro) };
   }

@@ -34,6 +34,8 @@ function resumir(c: Comando): string {
       return c.slug;
     case 'shop.buy':
       return `${c.qty}× ${c.kind} ${c.id}`;
+    case 'ball.throw':
+      return `bola ${c.ballId} no caído ${c.slot}`;
     case 'team.active':
       return String(c.pokemonId);
     case 'auto.set':

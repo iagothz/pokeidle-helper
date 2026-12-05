@@ -46,6 +46,12 @@ export const esquemaShopBuy = z.strictObject({
   qty: z.number().int().min(1).max(10_000),
 });
 
+export const esquemaBallThrow = z.strictObject({
+  t: z.literal('ball.throw'),
+  ballId: idPositivo,
+  slot: z.number().int().min(0).max(1_000_000_000),
+});
+
 export const esquemaTeamActive = z.strictObject({ t: z.literal('team.active'), pokemonId });
 
 export const esquemaOutlandTier = z.strictObject({
@@ -130,6 +136,7 @@ export const esquemaComando = z.discriminatedUnion('t', [
   esquemaHuntSelect,
   esquemaAutoSet,
   esquemaShopBuy,
+  esquemaBallThrow,
   esquemaTeamActive,
   esquemaOutlandTier,
   esquemaTopCatchPedir,
@@ -144,6 +151,7 @@ export const TIPOS_COMANDO: readonly TipoComando[] = [
   'hunt.select',
   'auto.set',
   'shop.buy',
+  'ball.throw',
   'team.active',
   'outland.tier',
   'topcatch.pedir',

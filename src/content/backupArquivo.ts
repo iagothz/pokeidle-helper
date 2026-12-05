@@ -3,10 +3,17 @@ import { particionarSessoes, type Backup } from '../domain/backup';
 import { erroParaCtx, type Logger } from '../shared/logger';
 
 export const MAX_BYTES_POR_PARTE = 1_400_000;
+const MAX_CARACTERES_CONTA = 32;
 
 export interface MensagemBackup {
   tipo: 'backup';
   partes: string[];
+  conta?: string;
+}
+
+export function pastaDaConta(nick: string | undefined): string | undefined {
+  if (!nick) return undefined;
+  return nick.replace(/[^A-Za-z0-9_-]/g, '_').slice(0, MAX_CARACTERES_CONTA);
 }
 
 export function prepararPartes(backup: Backup, maxBytes = MAX_BYTES_POR_PARTE): string[] {
@@ -20,9 +27,13 @@ export async function enviarBackup(
   backup: Backup,
   enviar: (m: MensagemBackup) => Promise<RespostaBackup>,
   log: Logger,
+  conta?: string,
 ): Promise<RespostaBackup> {
   try {
-    const resposta = await enviar({ tipo: 'backup', partes: prepararPartes(backup) });
+    const partes = prepararPartes(backup);
+    const resposta = await enviar(
+      conta ? { tipo: 'backup', partes, conta } : { tipo: 'backup', partes },
+    );
     if (resposta.ok)
       log.info('Backup gravado', { arquivos: resposta.arquivos, sessoes: backup.sessoes.length });
     else log.warn('Backup recusado', { erro: resposta.erro });
