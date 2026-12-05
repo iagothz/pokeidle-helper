@@ -10,6 +10,9 @@ const DIA_MS = 86_400_000;
 export const JANELA_SUMIDOS_MS = DIA_MS;
 export const MAXIMO_SUMIDOS = 50;
 export const JANELA_SEM_VARREDURA_MS = DIA_MS;
+export const INTERVALO_RECALCULO_MS = 2_000;
+export const AVISO_SEM_NICK =
+  'Aguardando os dados do jogador para saber quais anúncios são seus; o Mercado começa em seguida.';
 export const AVISO_BANCO =
   'Falha ao gravar o Mercado no banco local; os dados desta varredura podem estar incompletos.';
 export const AVISO_SEM_CRITERIOS =
@@ -43,6 +46,9 @@ export class ServicoMercado {
   private totais = { anunciosAtivos: 0, vendas: 0 };
   private falhaBanco = false;
   private faseAnterior: ProgressoVarredura['fase'] = 'parada';
+  private vistosAvulsos = new Set<string>();
+  private sujo = false;
+  private ultimoRecalculoEm = -Infinity;
   private readonly ouvintes = new Set<() => void>();
 
   constructor(private readonly d: DepsServicoMercado) {}
@@ -74,8 +80,15 @@ export class ServicoMercado {
   }
 
   varrer(): boolean {
+    if (this.d.nick() === undefined) {
+      this.notificar();
+      return false;
+    }
     const iniciou = this.d.varredura.iniciar();
-    if (iniciou) this.inicioVarredura = this.d.agora();
+    if (iniciou) {
+      this.inicioVarredura = this.d.agora();
+      this.vistosAvulsos = new Set();
+    }
     this.faseAnterior = this.d.varredura.progresso.fase;
     this.notificar();
     return iniciou;
@@ -98,14 +111,18 @@ export class ServicoMercado {
   }
 
   async receber(dados: unknown): Promise<void> {
-    const r = lerRespostaMercado(dados, this.d.agora(), this.d.nick());
-    if (!r) return;
-    this.d.varredura.aoResposta(r);
+    const nick = this.d.nick();
+    const r = lerRespostaMercado(dados, this.d.agora(), nick);
+    if (!r || (r.aba === 'vitrine' && nick === undefined)) return;
+    const origem = this.d.varredura.aoResposta(r);
     if (r.invalidos)
       this.d.log.warn('Linhas do Mercado fora do esperado', { invalidos: r.invalidos });
+    if (r.aba === 'vitrine' && origem === 'avulsa' && this.inicioVarredura !== null)
+      for (const a of r.anuncios) this.vistosAvulsos.add(a.id);
     await this.protegido('gravar', async () => {
-      await this.gravar(r);
-      if (this.d.varredura.progresso.fase === 'parada') await this.recalcular();
+      const novas = await this.gravar(r);
+      if (origem === 'da-varredura') this.d.varredura.registrarVendasNovas(novas);
+      if (this.d.varredura.progresso.fase === 'parada') this.sujo = true;
     });
     this.notificar();
   }
@@ -115,28 +132,38 @@ export class ServicoMercado {
     const fase = this.d.varredura.progresso.fase;
     const terminou = fase === 'parada' && this.faseAnterior !== 'parada';
     this.faseAnterior = fase;
-    if (!resultado && !terminou) return;
-    await this.protegido('fechar varredura', async () => {
-      if (resultado) await this.fechar(resultado);
-      await this.recalcular();
-    });
+    if (resultado || terminou) {
+      await this.protegido('fechar varredura', async () => {
+        if (resultado) await this.fechar(resultado);
+        await this.recalcular();
+      });
+      if (terminou) this.inicioVarredura = null;
+      this.notificar();
+      return;
+    }
+    const agora = this.d.agora();
+    if (!this.sujo || agora - this.ultimoRecalculoEm < INTERVALO_RECALCULO_MS) return;
+    this.sujo = false;
+    this.ultimoRecalculoEm = agora;
+    await this.protegido('recalcular', () => this.recalcular());
     this.notificar();
   }
 
-  private async gravar(r: RespostaMercado): Promise<void> {
+  private async gravar(r: RespostaMercado): Promise<number> {
     if (r.aba === 'vitrine') {
       await this.d.repo.gravarAnuncios(r.anuncios);
-      return;
+      return 0;
     }
     const novas = await this.d.repo.gravarVendas(r.vendas);
     this.d.log.debug('Vendas do Mercado gravadas', { recebidas: r.vendas.length, novas });
+    return novas;
   }
 
   private async fechar(r: ResultadoVarredura): Promise<void> {
     const p = this.d.prefs();
     const agora = this.d.agora();
     const sumidos = await this.d.repo.fecharVarredura(
-      r.vistos,
+      new Set([...r.vistos, ...this.vistosAvulsos]),
       { min: p.precoMin, max: p.precoMax },
       r.tetoLido,
       agora,
@@ -183,6 +210,7 @@ export class ServicoMercado {
 
   private aviso(): string | null {
     if (this.falhaBanco) return AVISO_BANCO;
+    if (this.d.nick() === undefined) return AVISO_SEM_NICK;
     const semCriterio = this.oportunidades.some((o) =>
       o.preco.semCriterios.some((c) => c === 'refino' || c === 'iv'),
     );

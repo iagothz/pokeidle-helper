@@ -110,7 +110,7 @@ function SecaoBackup({
             checked={automatico}
             onChange={(e) => definirAutomatico((e.target as HTMLInputElement).checked)}
           />
-          Backup automático ao fechar cada sessão
+          Baixar backup automaticamente (a cada 5 min e ao fechar cada sessão)
         </label>
       </div>
       <div class="controles">
@@ -131,7 +131,8 @@ function SecaoBackup({
       <p class="muted">
         Grava todas as sessões em{' '}
         {['Downloads', 'pokeidle-helper', 'pokeidle-helper-backup.json'].join(BARRA)} (sobrescreve o
-        anterior). Importar mescla sem duplicar.
+        anterior). Desmarque para parar os downloads automáticos; o botão continua funcionando.
+        Importar mescla sem duplicar.
       </p>
       {mensagem ? <p class="dica">{mensagem}</p> : null}
     </>

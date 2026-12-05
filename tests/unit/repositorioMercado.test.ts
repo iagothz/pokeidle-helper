@@ -41,6 +41,7 @@ const anuncio = (id: string, preco: number, vistoEm = AGORA): AnuncioMercado => 
   vistoEm,
 });
 const venda = (chave: string, em: number): VendaMercado => ({
+  pokemonId: null,
   ...ficha,
   chave,
   preco: 1e6,

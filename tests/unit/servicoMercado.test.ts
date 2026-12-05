@@ -1,5 +1,9 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { ServicoMercado } from '../../src/content/servicoMercado';
+import {
+  AVISO_SEM_NICK,
+  INTERVALO_RECALCULO_MS,
+  ServicoMercado,
+} from '../../src/content/servicoMercado';
 import { INTERVALO_MIN_MS, VarreduraMercado } from '../../src/content/varreduraMercado';
 import { abrirBanco, type Banco } from '../../src/persistence/banco';
 import { RepositorioMercado } from '../../src/persistence/repositorioMercado';
@@ -64,7 +68,7 @@ const historico = (seq: number, linhas: unknown[]) => ({
   linhas,
 });
 
-async function montar() {
+async function montar(nick: string | null = 'jogadorX') {
   const banco = await abrirBanco(`servico-mercado-${contador++}`);
   abertos.push(banco);
   const memoria = new DestinoMemoria();
@@ -88,7 +92,7 @@ async function montar() {
   const servico = new ServicoMercado({
     repo,
     varredura,
-    nick: () => 'jogadorX',
+    nick: () => nick ?? undefined,
     agora: () => relogio.agora,
     prefs: () => prefs.atual,
     log,
@@ -98,7 +102,8 @@ async function montar() {
     relogio.agora += ms;
     await servico.tique();
   };
-  return { banco, memoria, relogio, enviados, repo, servico, varredura, avancar, prefs };
+  const assentar = () => avancar(INTERVALO_RECALCULO_MS);
+  return { banco, memoria, relogio, enviados, repo, servico, varredura, avancar, assentar, prefs };
 }
 
 const ultimoSeq = (enviados: Comando[]) => {
@@ -108,9 +113,10 @@ const ultimoSeq = (enviados: Comando[]) => {
 
 describe('ServicoMercado', () => {
   it('respostas que o jogo pede sozinho também são gravadas', async () => {
-    const { servico, repo, relogio } = await montar();
+    const { servico, repo, relogio, assentar } = await montar();
     await servico.receber(vitrine(3, [linhaAnuncio(1, 10e6), linhaAnuncio(2, 11e6)]));
     await servico.receber(historico(77, [linhaVenda(9, 50e6, relogio.agora - DIA)]));
+    await assentar();
     expect((await repo.anunciosAtivos()).map((a) => a.id).sort()).toEqual(['1', '2']);
     expect((await repo.vendasDesde(0)).map((v) => v.chave)).toEqual(['9']);
     expect(servico.modelo.totais).toEqual({ anunciosAtivos: 2, vendas: 1 });
@@ -154,11 +160,12 @@ describe('ServicoMercado', () => {
   });
 
   it('avisa quando a tabela de preços não traz refino ou IV', async () => {
-    const { servico, relogio } = await montar();
+    const { servico, relogio, assentar } = await montar();
     const semRefinoIv = ficha({ refinoTotal: undefined, ivTotal: undefined });
     const vendas = [1, 2, 3].map((i) => linhaVenda(i, 100e6, relogio.agora - DIA, semRefinoIv));
     await servico.receber(historico(1, vendas));
     await servico.receber(vitrine(0, [linhaAnuncio(50, 40e6)]));
+    await assentar();
     expect(servico.modelo.oportunidades[0]?.preco.semCriterios).toEqual(['refino', 'iv']);
     expect(servico.modelo.aviso).toMatch(/refino.*IV/);
   });
@@ -187,12 +194,74 @@ describe('ServicoMercado', () => {
   });
 });
 
+describe('ServicoMercado: pendências da revisão', () => {
+  it('a venda é lida com o id do pokémon', async () => {
+    const { servico, repo, relogio } = await montar();
+    await servico.receber(historico(5, [linhaVenda(1, 1e6, relogio.agora, ficha({ id: 4242 }))]));
+    expect((await repo.vendasDesde(0))[0]?.pokemonId).toBe('4242');
+  });
+
+  it('progresso da varredura conta só vendas novas', async () => {
+    const { servico, enviados, relogio, avancar } = await montar();
+    await servico.receber(historico(5, [linhaVenda(1, 1e6, relogio.agora - DIA)]));
+    servico.varrer();
+    await servico.receber(vitrine(0, [linhaAnuncio(1, 40e6), linhaAnuncio(2, 41e6)]));
+    await avancar(INTERVALO_MIN_MS);
+    await servico.receber(
+      historico(ultimoSeq(enviados), [
+        linhaVenda(1, 1e6, relogio.agora - DIA),
+        linhaVenda(2, 1e6, relogio.agora - DIA),
+      ]),
+    );
+    expect(servico.modelo.progresso.vendas).toBe(1);
+  });
+
+  it('sem o nick do jogador não varre nem grava anúncios, para não listar anúncio seu', async () => {
+    const { servico, repo, enviados } = await montar(null);
+    expect(servico.varrer()).toBe(false);
+    expect(enviados).toHaveLength(0);
+    expect(servico.modelo.aviso).toBe(AVISO_SEM_NICK);
+    await servico.receber(vitrine(3, [linhaAnuncio(1, 10e6)]));
+    expect(await repo.anunciosAtivos()).toEqual([]);
+  });
+
+  it('anúncio visto pelo RMT durante a varredura não ganha falta', async () => {
+    const { servico, repo, avancar } = await montar();
+    await servico.receber(vitrine(5, [linhaAnuncio(7, 5e6)]));
+    servico.varrer();
+    await servico.receber(vitrine(0, [linhaAnuncio(8, 9e6)]));
+    await servico.receber(vitrine(5, [linhaAnuncio(7, 5e6)]));
+    await avancar(INTERVALO_MIN_MS);
+    servico.parar();
+    await avancar(0);
+    const sete = (await repo.anunciosAtivos()).find((a) => a.id === '7');
+    expect(sete?.faltas).toBe(0);
+  });
+
+  it('respostas avulsas seguidas recalculam uma vez só, no tique', async () => {
+    const { servico, repo, avancar } = await montar();
+    let leituras = 0;
+    const original = repo.anunciosAtivos.bind(repo);
+    repo.anunciosAtivos = (f) => {
+      leituras++;
+      return original(f);
+    };
+    for (let i = 0; i < 5; i++) await servico.receber(vitrine(i, [linhaAnuncio(i, 10e6)]));
+    expect(leituras).toBe(0);
+    await avancar(INTERVALO_RECALCULO_MS);
+    await avancar(1);
+    expect(leituras).toBe(1);
+    expect(servico.modelo.totais.anunciosAtivos).toBe(5);
+  });
+});
+
 describe('ServicoMercado: correções da revisão', () => {
   it('anúncio visto antes do início da última varredura e não revisto não é oportunidade', async () => {
-    const { servico, enviados, relogio, avancar } = await montar();
+    const { servico, enviados, relogio, avancar, assentar } = await montar();
     const vendas = [1, 2, 3].map((i) => linhaVenda(200 + i, 100e6, relogio.agora - i * 1000));
     await servico.receber(historico(1, vendas));
     await servico.receber(vitrine(9, [linhaAnuncio(5, 40e6)]));
+    await assentar();
     expect(servico.modelo.oportunidades.map((o) => o.anuncio.id)).toEqual(['5']);
     relogio.agora += 2 * DIA;
     servico.varrer();
@@ -202,6 +271,7 @@ describe('ServicoMercado: correções da revisão', () => {
     await avancar(0);
     const novas = [1, 2, 3].map((i) => linhaVenda(300 + i, 100e6, relogio.agora - i * 1000));
     await servico.receber(historico(ultimoSeq(enviados) + 100, novas));
+    await assentar();
     expect(servico.modelo.oportunidades.map((o) => o.anuncio.id)).toEqual(['6']);
   });
 
@@ -214,10 +284,11 @@ describe('ServicoMercado: correções da revisão', () => {
   });
 
   it('mudar as preferências recalcula as oportunidades', async () => {
-    const { servico, relogio, prefs } = await montar();
+    const { servico, relogio, prefs, assentar } = await montar();
     const vendas = [1, 2, 3].map((i) => linhaVenda(i, 100e6, relogio.agora - DIA));
     await servico.receber(historico(1, vendas));
     await servico.receber(vitrine(0, [linhaAnuncio(1, 60e6)]));
+    await assentar();
     expect(servico.modelo.oportunidades).toHaveLength(1);
     prefs.atual = { ...prefs.atual, margemMinimaPct: 50 };
     await servico.aoMudarPreferencias();

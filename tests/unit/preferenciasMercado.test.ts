@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  PRECO_MAXIMO,
   PREFERENCIAS_MERCADO_PADRAO,
   lerPreferenciasMercado,
 } from '../../src/shared/preferenciasMercado';
@@ -26,5 +27,18 @@ describe('lerPreferenciasMercado', () => {
       precoMin: 1e6,
       precoMax: null,
     });
+  });
+
+  it('preço acima de 15 dígitos fica no teto que o jogo aceita; amostras e dias de vendas são limitados', () => {
+    expect(PRECO_MAXIMO).toBe(999_999_999_999_999);
+    expect(lerPreferenciasMercado({ precoMax: 5e15, precoMin: 2.7e15 })).toMatchObject({
+      precoMax: PRECO_MAXIMO,
+      precoMin: PRECO_MAXIMO,
+    });
+    expect(lerPreferenciasMercado({ precoMax: 12_345_678.9 }).precoMax).toBe(12_345_678);
+    expect(lerPreferenciasMercado({ amostrasMinimas: 500 }).amostrasMinimas).toBe(100);
+    expect(lerPreferenciasMercado({ amostrasMinimas: 0 }).amostrasMinimas).toBe(1);
+    expect(lerPreferenciasMercado({ diasVendas: 0 }).diasVendas).toBe(1);
+    expect(lerPreferenciasMercado({ diasVendas: 90 }).diasVendas).toBe(60);
   });
 });

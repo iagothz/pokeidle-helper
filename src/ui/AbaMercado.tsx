@@ -5,7 +5,7 @@ import type { ModeloMercado } from '../content/servicoMercado';
 import type { ProgressoVarredura } from '../content/varreduraMercado';
 import type { FichaMercado } from '../domain/mercado';
 import type { RegistroAnuncio } from '../persistence/repositorioMercado';
-import type { PreferenciasMercado } from '../shared/preferenciasMercado';
+import { lerPreferenciasMercado, type PreferenciasMercado } from '../shared/preferenciasMercado';
 import { curto, fracao, numero } from './formatar';
 
 export interface AcoesMercado {
@@ -74,7 +74,7 @@ function textoProgresso(p: ProgressoVarredura): string {
   if (p.fase === 'anuncios')
     return `Lendo anúncios: página ${numero(p.pagina + 1)} · ${numero(p.anuncios)} anúncios`;
   if (p.fase === 'vendas')
-    return `Lendo preços: espécie ${numero(p.pagina + 1)} de ${numero(p.especies)} · ${numero(p.vendas)} vendas`;
+    return `Lendo preços: espécie ${numero(p.pagina + 1)} de ${numero(p.especies)} · ${numero(p.vendas)} vendas novas`;
   return p.motivoFim ? `Última varredura ${MOTIVO_FIM[p.motivoFim] ?? p.motivoFim}.` : '';
 }
 
@@ -109,7 +109,7 @@ function Campo({
 function Configuracao({ acoes, inicial }: { acoes: AcoesMercado; inicial: PreferenciasMercado }) {
   const [prefs, definir] = useState(inicial);
   const salvar = (parcial: Partial<PreferenciasMercado>) => {
-    const novo = { ...prefs, ...parcial };
+    const novo = lerPreferenciasMercado({ ...prefs, ...parcial });
     definir(novo);
     acoes.salvar(novo);
   };
@@ -138,6 +138,16 @@ function Configuracao({ acoes, inicial }: { acoes: AcoesMercado; inicial: Prefer
         rotulo="Preço máx"
         valor={prefs.precoMax}
         aoMudar={(v) => salvar({ precoMax: numeroOuNulo(v) })}
+      />
+      <Campo
+        rotulo="Amostras mínimas"
+        valor={prefs.amostrasMinimas}
+        aoMudar={(v) => salvar({ amostrasMinimas: inteiro(v, prefs.amostrasMinimas) })}
+      />
+      <Campo
+        rotulo="Dias de vendas"
+        valor={prefs.diasVendas}
+        aoMudar={(v) => salvar({ diasVendas: inteiro(v, prefs.diasVendas) })}
       />
       <Campo
         rotulo="Páginas por varredura"

@@ -67,6 +67,7 @@ describe('lerRespostaMercado', () => {
     const r = lerRespostaMercado(h, AGORA, undefined);
     if (r?.aba !== 'historicoGlobal') throw new Error('aba');
     expect(r.vendas.map((v) => v.chave)).toEqual(['2787321', '2787317']);
+    expect(r.vendas.every((v) => v.pokemonId === null || /^\d+$/.test(v.pokemonId))).toBe(true);
     expect(r.invalidos).toBe(2);
     const v = structuredClone(vitrine);
     (v.linhas[1] as { preco: unknown }).preco = 'muito';

@@ -29,6 +29,7 @@ let seq = 0;
 const venda = (preco: number): VendaMercado => ({
   ...ficha,
   chave: `v${++seq}`,
+  pokemonId: null,
   preco,
   moeda: 'ouro',
   em: AGORA - DIA,

@@ -97,6 +97,20 @@ function degrau<T extends FichaMercado>(
   };
 }
 
+function semRevendas(vendas: readonly VendaMercado[]): VendaMercado[] {
+  const maisRecente = new Map<string, VendaMercado>();
+  const avulsas: VendaMercado[] = [];
+  for (const v of vendas) {
+    if (v.pokemonId === null || v.pokemonId === undefined) {
+      avulsas.push(v);
+      continue;
+    }
+    const atual = maisRecente.get(v.pokemonId);
+    if (!atual || v.em > atual.em) maisRecente.set(v.pokemonId, v);
+  }
+  return [...avulsas, ...maisRecente.values()];
+}
+
 export function precoJusto(
   alvo: AnuncioMercado,
   vendas: readonly VendaMercado[],
@@ -104,7 +118,7 @@ export function precoJusto(
   o: OpcoesPreco,
 ): PrecoJusto | null {
   const desde = o.agora - o.diasVendas * DIA_MS;
-  const doGrupo = vendas.filter((v) => v.em >= desde && mesmoGrupo(alvo, v));
+  const doGrupo = semRevendas(vendas.filter((v) => v.em >= desde && mesmoGrupo(alvo, v)));
   const outrosAtivos = ativos.filter((a) => a.id !== alvo.id && mesmoGrupo(alvo, a));
   const minimo = Math.max(1, o.amostrasMinimas);
   return (

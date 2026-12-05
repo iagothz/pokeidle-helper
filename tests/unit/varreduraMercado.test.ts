@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   ESPERA_AVULSA_MS,
   INTERVALO_MIN_MS,
+  PAGINAS_VENDAS_POR_ESPECIE,
+  SEQ_INICIAL,
   TEMPO_LIMITE_MS,
   VarreduraMercado,
 } from '../../src/content/varreduraMercado';
@@ -83,6 +85,25 @@ const precos = (seqR: number | null, vendas: VendaMercado[] = []): RespostaMerca
   vendas,
   invalidos: 0,
 });
+const venda = (nome: string): VendaMercado => ({
+  especieId: nome === 'Mew' ? 151 : nome === 'Mewtwo' ? 150 : 212,
+  nome,
+  forma: '',
+  nivel: 100,
+  nota: 4,
+  ivTotal: 100,
+  qualidade: 1,
+  shiny: false,
+  p5: false,
+  refino: 0,
+  lendario: false,
+  mitico: false,
+  chave: `v${++seq}`,
+  pokemonId: null,
+  preco: 1e6,
+  moeda: 'ouro',
+  em: 1,
+});
 const ultimo = (enviados: Comando[]) => enviados.at(-1);
 const seqDe = (c: Comando | undefined) => (c?.t === 'market.historicoGlobal' ? c.seq : -1);
 
@@ -111,6 +132,12 @@ describe('VarreduraMercado', () => {
     expect(enviados).toHaveLength(2);
     avancar(1);
     expect(ultimo(enviados)).toMatchObject({ pagina: 2 });
+  });
+
+  it('preço máximo no teto de 15 dígitos ainda vira um pedido válido', () => {
+    const { v, enviados } = montar({ precoMax: 999_999_999_999_999 });
+    v.iniciar();
+    expect(enviados[0]).toMatchObject({ precoMax: '999999999999999' });
   });
 
   it('anúncios param na última página, em paginasMax ou ao passar de precoMax; tique devolve vistos e tetoLido uma única vez', () => {
@@ -159,6 +186,59 @@ describe('VarreduraMercado', () => {
     v.aoResposta(precos(seqDe(ultimo(enviados))));
     avancar(INTERVALO_MIN_MS);
     expect(enviados).toHaveLength(4);
+    expect(v.progresso).toMatchObject({ fase: 'parada', motivoFim: 'concluída' });
+  });
+
+  it('seq da varredura fica longe do seq do jogo, e a tabela que o jogo pede sozinha é avulsa', () => {
+    const { v, enviados, avancar } = montar({ paginasMax: 1 });
+    v.iniciar();
+    v.aoResposta(vitrine(0, [anuncio(1e6)], 1));
+    avancar(INTERVALO_MIN_MS);
+    const s = seqDe(ultimo(enviados));
+    expect(s).toBeGreaterThanOrEqual(SEQ_INICIAL);
+    expect(v.aoResposta(precos(1))).toBe('avulsa');
+    avancar(ESPERA_AVULSA_MS);
+    expect(seqDe(ultimo(enviados))).toBe(s + 1);
+    expect(v.aoResposta(precos(s + 1))).toBe('da-varredura');
+  });
+
+  it('progresso conta só as vendas novas que o serviço informa', () => {
+    const { v, enviados, avancar } = montar({ paginasMax: 1 });
+    v.iniciar();
+    v.aoResposta(vitrine(0, [anuncio(1e6), anuncio(2e6, 7, 'Squirtle')], 1));
+    avancar(INTERVALO_MIN_MS);
+    v.aoResposta(precos(seqDe(ultimo(enviados)), [venda('Scizor'), venda('Scizor')]));
+    expect(v.progresso.vendas).toBe(0);
+    v.registrarVendasNovas(1);
+    expect(v.progresso.vendas).toBe(1);
+  });
+
+  it('busca que traz outras espécies (Mew → Mewtwo) pede mais páginas da mesma espécie, até o limite', () => {
+    const { v, enviados, avancar } = montar({ paginasMax: 2 });
+    v.iniciar();
+    v.aoResposta(vitrine(0, [anuncio(1e6, 151, 'Mew'), anuncio(1e6, 151, 'Mew')], 1));
+    avancar(INTERVALO_MIN_MS);
+    const misturadas = [venda('Mew'), ...Array.from({ length: 29 }, () => venda('Mewtwo'))];
+    for (let pagina = 0; pagina < PAGINAS_VENDAS_POR_ESPECIE; pagina++) {
+      expect(ultimo(enviados)).toMatchObject({ busca: 'Mew', pagina });
+      v.aoResposta(precos(seqDe(ultimo(enviados)), misturadas));
+      avancar(INTERVALO_MIN_MS);
+    }
+    expect(v.progresso).toMatchObject({ fase: 'parada', motivoFim: 'concluída' });
+  });
+
+  it('página só da espécie buscada não pede a próxima', () => {
+    const { v, enviados, avancar } = montar({ paginasMax: 2 });
+    v.iniciar();
+    v.aoResposta(vitrine(0, [anuncio(1e6, 151, 'Mew')], 1));
+    avancar(INTERVALO_MIN_MS);
+    v.aoResposta(
+      precos(
+        seqDe(ultimo(enviados)),
+        Array.from({ length: 30 }, () => venda('Mew')),
+      ),
+    );
+    avancar(INTERVALO_MIN_MS);
     expect(v.progresso).toMatchObject({ fase: 'parada', motivoFim: 'concluída' });
   });
 

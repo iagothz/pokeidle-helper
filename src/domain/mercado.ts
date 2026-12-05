@@ -30,6 +30,7 @@ export interface AnuncioMercado extends FichaMercado {
 
 export interface VendaMercado extends FichaMercado {
   chave: string;
+  pokemonId: string | null;
   preco: number;
   moeda: Moeda;
   em: number;
@@ -61,6 +62,10 @@ const numeroOuNulo = z.number().finite().nullable().optional().catch(null);
 const positivo = z.number().finite().positive();
 
 const esquemaFicha = z.object({
+  id: z
+    .union([z.number().int(), z.string().min(1).max(40)])
+    .optional()
+    .catch(undefined),
   speciesId: z.number().int().positive(),
   nome: z.string().max(60).catch(''),
   level: z.number().int().positive(),
@@ -189,6 +194,7 @@ export function lerRespostaMercado(
       ...ficha,
       chave:
         v.id !== undefined ? String(v.id) : `${ficha.especieId}:${v.bruto}:${v.em}:${ficha.nivel}`,
+      pokemonId: v.ficha.id !== undefined ? String(v.ficha.id) : null,
       preco: v.bruto,
       moeda: 'ouro' as const,
       em: v.em,

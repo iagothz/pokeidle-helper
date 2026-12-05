@@ -1332,6 +1332,9 @@ describe('painel', () => {
     await esperar(10);
     const auto = ui.raiz.querySelector('input[aria-label="Backup automático"]') as HTMLInputElement;
     expect(auto.checked).toBe(true);
+    expect(auto.closest('label')?.textContent).toBe(
+      'Baixar backup automaticamente (a cada 5 min e ao fechar cada sessão)',
+    );
     auto.click();
     await esperar(10);
     expect(acoes.salvarPreferencias).toHaveBeenLastCalledWith(
@@ -1489,6 +1492,14 @@ describe('aba Mercado', () => {
     });
     await mudar('Preço máx', '');
     expect(mercado.salvar).toHaveBeenLastCalledWith(expect.objectContaining({ precoMax: null }));
+    await mudar('Amostras mínimas', '5');
+    await mudar('Dias de vendas', '30');
+    expect(mercado.salvar).toHaveBeenLastCalledWith(
+      expect.objectContaining({ amostrasMinimas: 5, diasVendas: 30 }),
+    );
+    await mudar('Dias de anúncio', '45');
+    expect(mercado.salvar).toHaveBeenLastCalledWith(expect.objectContaining({ diasAnuncio: 30 }));
+    expect(campo('Dias de anúncio').value).toBe('30');
   });
 
   it('lista de sumidos recentes com preço', async () => {

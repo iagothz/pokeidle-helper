@@ -13,6 +13,11 @@ O formato segue o [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e 
 
 ### Corrigido
 
+- Mercado: preço máximo acima de 15 dígitos fica no teto que o jogo aceita, em vez de encerrar a varredura; o formulário mostra o valor já limitado e ganhou "Amostras mínimas" e "Dias de vendas".
+- Mercado: o progresso conta só vendas novas; o pedido da Tabela de preços usa um `seq` longe do que o jogo usa, para não misturar com a tabela aberta à mão; quando a busca traz outras espécies ("Mew" → Mewtwo), pede até 3 páginas da mesma espécie.
+- Mercado: revendas do mesmo pokémon contam como uma amostra só; sem o nick do jogador a aba espera em vez de gravar anúncios (que poderiam ser seus); anúncio visto no RMT durante a varredura não ganha falta; respostas avulsas seguidas recalculam a tabela no máximo a cada 2 s.
+- Backup: a chave em Opções agora diz "Baixar backup automaticamente (a cada 5 min e ao fechar cada sessão)". O rótulo antigo falava só no fim da sessão e escondia que ela também desliga o backup de 5 em 5 minutos, o que pede um download a cada vez no PokeIdle Deck.
+
 - Bônus de XP: a extensão calculava o XP só com VIP, boosts da loja, guild e evento, e ignorava o Boost dos Atrasados, o Boost do Sacrifício, os bônus da Twitch e da Kick e a Raid. Agora usa o bônus que o próprio servidor manda (o mesmo do selo "Bônus de XP" do jogo), com o vencimento de cada parte. A conta local fica só para quando o servidor não manda o bônus e também passou a contar os Atrasados.
 - Boost dos Atrasados (jogo 1.511): o ×500 vale até o nível 3.000 e dali até o alvo vale ×10. O tempo até a meta do treinador segue esses degraus e para de contar o boost ao chegar no alvo.
 - Nomes de itens renomeados no jogo: Bronze Boss Token agora é Boss Token, e Shiny Lure agora é Shiny Boost.

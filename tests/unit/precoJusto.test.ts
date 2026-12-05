@@ -25,6 +25,7 @@ let seq = 0;
 const venda = (preco: number, mudar: Partial<VendaMercado> = {}): VendaMercado => ({
   ...ficha,
   chave: `v${++seq}`,
+  pokemonId: null,
   preco,
   moeda: 'ouro',
   em: AGORA - DIA,
@@ -142,6 +143,19 @@ describe('precoJusto', () => {
     expect(precoJusto(alvo, velhas, [], OPCOES)).toBe(null);
     expect(precoJusto(alvo, velhas, [], { ...OPCOES, diasVendas: 30 })).toMatchObject({
       valor: 90e6,
+    });
+  });
+
+  it('revendas do mesmo pokémon contam uma vez, pela venda mais recente', () => {
+    const vendas = [
+      venda(109e6, { pokemonId: '77', em: AGORA - 2 * DIA }),
+      venda(200e6, { pokemonId: '77', em: AGORA - DIA }),
+      venda(29e6, { pokemonId: '78' }),
+      venda(90e6, { pokemonId: '79' }),
+    ];
+    expect(precoJusto(alvo, vendas, [], OPCOES)).toMatchObject({
+      valor: 90e6,
+      amostras: 3,
     });
   });
 

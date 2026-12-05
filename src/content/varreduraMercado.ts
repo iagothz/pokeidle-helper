@@ -1,4 +1,4 @@
-import type { AnuncioMercado, RespostaMercado } from '../domain/mercado';
+import type { AnuncioMercado, RespostaMercado, VendaMercado } from '../domain/mercado';
 import type {
   Comando,
   ComandoMarketHistoricoGlobal,
@@ -14,6 +14,8 @@ export const ESPERA_AVULSA_MS = 3_000;
 export const TEMPOS_LIMITE_PARA_ENCERRAR = 2;
 export const ESPERA_RECUSA_MS = 3_000;
 export const AVULSAS_PARA_ENCERRAR = 5;
+export const SEQ_INICIAL = 900_000_000;
+export const PAGINAS_VENDAS_POR_ESPECIE = 3;
 const ORDEM_VARREDURA = 'baratos';
 
 export type FaseVarredura = 'parada' | 'vendas' | 'anuncios';
@@ -107,7 +109,8 @@ export class VarreduraMercado {
   private temposLimite = 0;
   private avulsasSeguidas = 0;
   private semConexaoAte = 0;
-  private seq = 0;
+  private seq = SEQ_INICIAL - 1;
+  private paginaVendas = 0;
   private seqEsperado = -1;
   private vistos = new Set<string>();
   private tetoLido = 0;
@@ -148,6 +151,7 @@ export class VarreduraMercado {
     this.tetoLido = 0;
     this.especies = new Map();
     this.filaEspecies = [];
+    this.paginaVendas = 0;
     this.resultadoPendente = null;
     this.d.log.info('Varredura do Mercado iniciada', { paginasMax: this.d.prefs().paginasMax });
     this.tique();
@@ -170,8 +174,12 @@ export class VarreduraMercado {
     this.avulsasSeguidas = 0;
     this.paginasLidas++;
     if (r.aba === 'vitrine') this.lerAnuncios(r.anuncios, r.linhas, r.totalPaginas);
-    else this.lerVendas(r.vendas.length);
+    else this.lerVendas(r.vendas, r.temMais);
     return 'da-varredura';
+  }
+
+  registrarVendasNovas(quantidade: number): void {
+    this.totalVendas += quantidade;
   }
 
   aoRecusa(t: string, motivo: MotivoRecusa | undefined): void {
@@ -248,7 +256,7 @@ export class VarreduraMercado {
     this.seqEsperado = ++this.seq;
     return {
       t: 'market.historicoGlobal',
-      pagina: 0,
+      pagina: this.paginaVendas,
       seq: this.seqEsperado,
       tipo: 'pokemon',
       moeda: 'gold',
@@ -331,8 +339,15 @@ export class VarreduraMercado {
     this.pagina = 0;
   }
 
-  private lerVendas(quantidade: number): void {
-    this.totalVendas += quantidade;
+  private lerVendas(vendas: readonly VendaMercado[], temMais: boolean): void {
+    const nome = this.filaEspecies[this.pagina];
+    const daEspecie = vendas.filter((v) => v.nome === nome).length;
+    const proximaPagina = this.paginaVendas + 1;
+    if (temMais && daEspecie * 2 < vendas.length && proximaPagina < PAGINAS_VENDAS_POR_ESPECIE) {
+      this.paginaVendas = proximaPagina;
+      return;
+    }
+    this.paginaVendas = 0;
     this.pagina++;
     if (this.pagina >= this.filaEspecies.length) this.encerrar('concluída');
   }
